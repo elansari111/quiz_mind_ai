@@ -1,0 +1,107 @@
+package com.quizmindai.controller;
+
+import com.quizmindai.dto.ExamRequest;
+import com.quizmindai.dto.ExamResponse;
+import com.quizmindai.entity.Exam.ExamStatus;
+import com.quizmindai.service.ExamService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * REST Controller pour la gestion des examens.
+ *
+ * Endpoints :
+ *   POST   /api/exams              → créer un examen (PROF)
+ *   GET    /api/exams              → liste tous les examens
+ *   GET    /api/exams/{id}         → détail d'un examen
+ *   GET    /api/exams/my           → mes examens (PROF)
+ *   PUT    /api/exams/{id}         → modifier (PROF, owner)
+ *   DELETE /api/exams/{id}         → supprimer (PROF, owner)
+ *   POST   /api/exams/{id}/start   → démarrer en temps réel (PROF)
+ *   POST   /api/exams/{id}/finish  → terminer (PROF)
+ */
+@RestController
+@RequestMapping("/api/exams")
+@CrossOrigin(origins = "*", maxAge = 3600)
+public class ExamController {
+
+    private final ExamService examService;
+
+    public ExamController(ExamService examService) {
+        this.examService = examService;
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('PROF')")
+    public ResponseEntity<ExamResponse> createExam(
+            @Valid @RequestBody ExamRequest request,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(examService.createExam(request, currentUser.getUsername()));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<ExamResponse>> getAllExams() {
+        return ResponseEntity.ok(examService.getAllExams());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ExamResponse> getExamById(@PathVariable Long id) {
+        return ResponseEntity.ok(examService.getExamById(id));
+    }
+
+    @GetMapping("/my")
+    @PreAuthorize("hasRole('PROF')")
+    public ResponseEntity<List<ExamResponse>> getMyExams(
+            @AuthenticationPrincipal UserDetails currentUser) {
+        return ResponseEntity.ok(examService.getExamsByProfessor(currentUser.getUsername()));
+    }
+
+    @GetMapping("/status/{status}")
+    public ResponseEntity<List<ExamResponse>> getByStatus(@PathVariable ExamStatus status) {
+        return ResponseEntity.ok(examService.getExamsByStatus(status));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('PROF')")
+    public ResponseEntity<ExamResponse> updateExam(
+            @PathVariable Long id,
+            @Valid @RequestBody ExamRequest request,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        return ResponseEntity.ok(examService.updateExam(id, request, currentUser.getUsername()));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('PROF')")
+    public ResponseEntity<Void> deleteExam(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        examService.deleteExam(id, currentUser.getUsername());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Lance l'examen en temps réel (notifie les étudiants via WebSocket) */
+    @PostMapping("/{id}/start")
+    @PreAuthorize("hasRole('PROF')")
+    public ResponseEntity<ExamResponse> startExam(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        return ResponseEntity.ok(examService.startExam(id, currentUser.getUsername()));
+    }
+
+    /** Termine l'examen et force la soumission des copies en cours */
+    @PostMapping("/{id}/finish")
+    @PreAuthorize("hasRole('PROF')")
+    public ResponseEntity<ExamResponse> finishExam(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        return ResponseEntity.ok(examService.finishExam(id, currentUser.getUsername()));
+    }
+}

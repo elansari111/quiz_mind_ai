@@ -1,0 +1,81 @@
+HELP.md
+
+# Maven
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# Frontend (Node.js)
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+
+# IDE
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+# Logs
+*.log
+logs/
+
+# Configuration locale
+application-local.properties
+application-local.yml
+.env
+
+# Base de données locale
+*.db
+*.sqlite
+*.h2.db
+
+# Uploads et fichiers temporaires
+uploads/
+temp/
+tmp/
+
+# Système d'exploitation
+.DS_Store
+Thumbs.db
+
+# Fichiers temporaires
+*.tmp
+*.temp
+
+# Cache et dépendances
+.cache/
+.npm/
+.yarn/
+.pnpm-store/
+
+# Coverage et rapports
+coverage/
+.nyc_output/
+test-results/
+
+# Docker
+.dockerignore
+Dockerfile.local
