@@ -1,12 +1,17 @@
 package com.quizmindai.service.impl;
 
+import com.quizmindai.dto.ImportAiQuestionsRequest;
 import com.quizmindai.dto.QuizDto;
 import com.quizmindai.dto.QuestionDto;
 import com.quizmindai.entity.Quiz;
 import com.quizmindai.entity.Question;
 import com.quizmindai.entity.User;
+import com.quizmindai.exception.ResourceNotFoundException;
+import com.quizmindai.exception.UnauthorizedAccessException;
 import com.quizmindai.repository.QuizRepository;
 import com.quizmindai.repository.UserRepository;
+import com.quizmindai.service.AiQuestionImporter;
+import com.quizmindai.service.QuestionMapper;
 import com.quizmindai.service.QuizService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,10 +26,17 @@ public class QuizServiceImpl implements QuizService {
 
     private final QuizRepository quizRepository;
     private final UserRepository userRepository;
+    private final AiQuestionImporter aiQuestionImporter;
+    private final QuestionMapper questionMapper;
 
-    public QuizServiceImpl(QuizRepository quizRepository, UserRepository userRepository) {
+    public QuizServiceImpl(QuizRepository quizRepository,
+                           UserRepository userRepository,
+                           AiQuestionImporter aiQuestionImporter,
+                           QuestionMapper questionMapper) {
         this.quizRepository = quizRepository;
         this.userRepository = userRepository;
+        this.aiQuestionImporter = aiQuestionImporter;
+        this.questionMapper = questionMapper;
     }
 
     @Override
@@ -126,9 +138,26 @@ public class QuizServiceImpl implements QuizService {
                 .collect(Collectors.toList());
     }
 
+    @Override
+    public QuizDto importAiQuestions(Long quizId, ImportAiQuestionsRequest request, Long ownerId) {
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new ResourceNotFoundException("Quiz", quizId));
+
+        if (!quiz.getCreatedBy().getId().equals(ownerId)) {
+            throw new UnauthorizedAccessException("Vous ne pouvez modifier que vos propres quiz");
+        }
+
+        int startIndex = quiz.getQuestions().size();
+        for (int i = 0; i < request.getQuestions().size(); i++) {
+            aiQuestionImporter.importToQuiz(quiz, request.getQuestions().get(i), startIndex + i);
+        }
+
+        return convertToDto(quizRepository.save(quiz));
+    }
+
     private QuizDto convertToDto(Quiz quiz) {
         List<QuestionDto> questionDtos = quiz.getQuestions().stream()
-                .map(this::convertQuestionToDto)
+                .map(questionMapper::toDto)
                 .collect(Collectors.toList());
 
         return QuizDto.builder()
@@ -147,20 +176,6 @@ public class QuizServiceImpl implements QuizService {
                 .maxScore(questionDtos.stream()
                         .mapToInt(QuestionDto::getPoints)
                         .sum())
-                .build();
-    }
-
-    private QuestionDto convertQuestionToDto(Question question) {
-        return QuestionDto.builder()
-                .id(question.getId())
-                .questionText(question.getQuestionText())
-                .questionType(question.getQuestionType())
-                .points(question.getPoints())
-                .orderIndex(question.getOrderIndex())
-                .quizId(question.getQuiz().getId())
-                .correctAnswerCount((int) question.getAnswers().stream()
-                        .filter(answer -> answer.getIsCorrect())
-                        .count())
                 .build();
     }
 }

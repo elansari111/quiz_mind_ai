@@ -1,0 +1,15 @@
+# Copier en application-local.yml (ignoré par git)
+
+# ── Option A : OpenAI direct (clé sk-... ou sk-proj-...) ─────────
+# spring:
+#   ai:
+#     openai:
+#       api-key: sk-votre-cle-openai
+
+# ── Option B : OpenRouter (clé sk-or-v1-...) ─────────────────────
+spring:
+  profiles:
+    active: openrouter
+  ai:
+    openai:
+      api-key: sk-or-v1-votre-cle-openrouter

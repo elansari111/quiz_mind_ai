@@ -7,7 +7,7 @@ spring:
     url: jdbc:mysql://localhost:3306/quizmindai?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: root
-    password:           # ← Mets ton mot de passe MySQL ici
+    password: # ← Mets ton mot de passe MySQL ici
 
   # ─── JPA / Hibernate ────────────────────────────────────────────
   jpa:
@@ -26,15 +26,22 @@ spring:
       max-file-size: 10MB
       max-request-size: 10MB
 
-  # ─── Spring AI / OpenAI ─────────────────────────────────────────
+  # ─── Spring AI (OpenRouter) ─────────────────────────────────────
+  # Clé : https://openrouter.ai — modèles gratuits listés sur /models (suffixe :free)
+  # openrouter/free = routeur qui bascule entre modèles gratuits (évite le rate-limit d'un seul fournisseur)
   ai:
     openai:
-      api-key: ${OPENAI_API_KEY}
+      base-url: https://openrouter.ai/api
+      api-key: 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
+
       chat:
         options:
-          model: openai/gpt-4o-mini
+          model: openrouter/free
           temperature: 0.7
-          max-tokens: 2000
+          max-tokens: 4096
+          http-headers:
+            HTTP-Referer: http://localhost:8081
+            X-Title: Quiz Mind AI
 
   # ─── Thymeleaf (si utilisé) ─────────────────────────────────────
   thymeleaf:
@@ -50,9 +57,9 @@ application:
   security:
     jwt:
       secret-key: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
-      expiration: 86400000          # 24h
+      expiration: 86400000 # 24h
       refresh-token:
-        expiration: 604800000       # 7 jours
+        expiration: 604800000 # 7 jours
 
 # ─── File Storage ─────────────────────────────────────────────────
 file:

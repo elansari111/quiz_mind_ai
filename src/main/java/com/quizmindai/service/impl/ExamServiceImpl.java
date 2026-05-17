@@ -2,6 +2,8 @@ package com.quizmindai.service.impl;
 
 import com.quizmindai.dto.ExamRequest;
 import com.quizmindai.dto.ExamResponse;
+import com.quizmindai.dto.ImportAiQuestionsRequest;
+import com.quizmindai.dto.QuestionDto;
 import com.quizmindai.entity.Exam;
 import com.quizmindai.entity.Exam.ExamStatus;
 import com.quizmindai.entity.User;
@@ -9,7 +11,9 @@ import com.quizmindai.exception.ResourceNotFoundException;
 import com.quizmindai.exception.UnauthorizedAccessException;
 import com.quizmindai.repository.ExamRepository;
 import com.quizmindai.repository.UserRepository;
+import com.quizmindai.service.AiQuestionImporter;
 import com.quizmindai.service.ExamService;
+import com.quizmindai.service.QuestionMapper;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,13 +29,19 @@ public class ExamServiceImpl implements ExamService {
     private final ExamRepository examRepository;
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final AiQuestionImporter aiQuestionImporter;
+    private final QuestionMapper questionMapper;
 
     public ExamServiceImpl(ExamRepository examRepository,
                            UserRepository userRepository,
-                           SimpMessagingTemplate messagingTemplate) {
+                           SimpMessagingTemplate messagingTemplate,
+                           AiQuestionImporter aiQuestionImporter,
+                           QuestionMapper questionMapper) {
         this.examRepository = examRepository;
         this.userRepository = userRepository;
         this.messagingTemplate = messagingTemplate;
+        this.aiQuestionImporter = aiQuestionImporter;
+        this.questionMapper = questionMapper;
     }
 
     @Override
@@ -126,6 +136,34 @@ public class ExamServiceImpl implements ExamService {
             Map.of("event", "EXAM_FINISHED", "examId", id)
         );
         return response;
+    }
+
+    @Override
+    public ExamResponse importAiQuestions(Long examId, ImportAiQuestionsRequest request, String professorEmail) {
+        Exam exam = findExam(examId);
+        checkOwnership(exam, professorEmail);
+        int startIndex = exam.getQuestions().size();
+        for (int i = 0; i < request.getQuestions().size(); i++) {
+            aiQuestionImporter.importToExam(exam, request.getQuestions().get(i), startIndex + i);
+        }
+        return toResponse(examRepository.save(exam));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<QuestionDto> getExamQuestions(Long examId, boolean revealCorrectAnswers) {
+        Exam exam = findExam(examId);
+        return exam.getQuestions().stream()
+                .map(questionMapper::toDto)
+                .map(dto -> revealCorrectAnswers ? dto : hideCorrectAnswers(dto))
+                .collect(Collectors.toList());
+    }
+
+    private QuestionDto hideCorrectAnswers(QuestionDto dto) {
+        if (dto.getAnswers() != null) {
+            dto.getAnswers().forEach(a -> a.setIsCorrect(null));
+        }
+        return dto;
     }
 
     // ─── Helpers ─────────────────────────────────────────────────

@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
+import { parseAiResponse } from '../utils/parseAiResponse'
 import toast from 'react-hot-toast'
-import { BookOpen, ClipboardList, Users, Plus, Trash2, Play, Square, LogOut, Brain, Upload } from 'lucide-react'
+import { BookOpen, ClipboardList, Plus, Trash2, Play, Square, LogOut, Brain, Save, Eye } from 'lucide-react'
+import QuestionsPreview from '../components/QuestionsPreview'
+
+const AI_RESULT_STORAGE_KEY = 'quizmind_ai_last_generation'
 
 export default function DashboardProf() {
   const { user, logout } = useAuth()
@@ -28,8 +32,32 @@ export default function DashboardProf() {
   const [aiResult, setAiResult]         = useState(null)
   const [aiLoading, setAiLoading]       = useState(false)
   const [pdfFile, setPdfFile]           = useState(null)
+  const [importQuizId, setImportQuizId] = useState('')
+  const [importTitle, setImportTitle]   = useState('')
+  const [importing, setImporting]       = useState(false)
+  const [showImportModal, setShowImportModal] = useState(false)
+  const [importExamId, setImportExamId] = useState('')
+  const [importExamTitle, setImportExamTitle] = useState('')
+  const [showImportExamModal, setShowImportExamModal] = useState(false)
+  const [viewDetail, setViewDetail] = useState(null)
 
   useEffect(() => { loadData() }, [])
+
+  useEffect(() => {
+    if (aiTarget?.type === 'quiz' && aiTarget.id) {
+      setImportQuizId(String(aiTarget.id))
+    }
+    if (aiTarget?.type === 'exam' && aiTarget.id) {
+      setImportExamId(String(aiTarget.id))
+    }
+  }, [aiTarget])
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(AI_RESULT_STORAGE_KEY)
+      if (saved && !aiResult) setAiResult(JSON.parse(saved))
+    } catch { /* ignore */ }
+  }, [])
 
   const loadData = async () => {
     setLoading(true)
@@ -87,7 +115,6 @@ export default function DashboardProf() {
   const generateAI = async e => {
     e.preventDefault()
     setAiLoading(true)
-    setAiResult(null)
     try {
       let res
       if (pdfFile) {
@@ -100,10 +127,166 @@ export default function DashboardProf() {
       } else {
         res = await api.post('/ai/generate/from-text', aiConfig)
       }
-      setAiResult(res.data)
-      toast.success('Questions générées par IA !')
-    } catch { toast.error('Erreur génération IA') }
+      const parsed = parseAiResponse(res.data)
+      if (parsed?.error) {
+        toast.error(typeof parsed.error === 'string' ? parsed.error : 'Erreur IA')
+        setAiResult(parsed)
+        return
+      }
+      if (!parsed?.questions?.length) {
+        toast.error('Aucune question reçue')
+        setAiResult({ error: 'Aucune question dans la réponse' })
+        return
+      }
+      const partial = parsed.questions.length < aiConfig.nbQuestions
+      toast.success(
+        partial
+          ? `${parsed.questions.length}/${aiConfig.nbQuestions} questions (réponse partielle)`
+          : 'Questions générées par IA !'
+      )
+      setAiResult(parsed)
+      sessionStorage.setItem(AI_RESULT_STORAGE_KEY, JSON.stringify(parsed))
+    } catch (err) {
+      const msg = err.response?.data?.error
+        ?? (typeof err.response?.data === 'string' ? err.response.data : null)
+        ?? err.message
+      toast.error(msg || 'Erreur génération IA')
+    }
     finally { setAiLoading(false) }
+  }
+
+  const importQuestionsPayload = () => ({
+    questions: aiResult?.questions ?? []
+  })
+
+  const importToExistingQuiz = async () => {
+    if (!aiResult?.questions?.length) {
+      toast.error('Aucune question à importer')
+      return
+    }
+    const quizId = importQuizId || aiTarget?.id
+    if (!quizId) {
+      toast.error('Sélectionnez un quiz cible')
+      return
+    }
+    setImporting(true)
+    try {
+      await api.post(`/quizzes/${quizId}/questions/import`, importQuestionsPayload())
+      toast.success('Questions ajoutées au quiz !')
+      setTab('quizzes')
+      loadData()
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? err.response?.data?.error ?? 'Erreur import')
+    } finally { setImporting(false) }
+  }
+
+  const createQuizAndImport = async e => {
+    e.preventDefault()
+    if (!aiResult?.questions?.length) {
+      toast.error('Aucune question à importer')
+      return
+    }
+    const title = importTitle.trim() || `Quiz IA — ${new Date().toLocaleDateString('fr-FR')}`
+    setImporting(true)
+    try {
+      const { data: quiz } = await api.post('/quizzes', {
+        title,
+        description: 'Questions générées par QuizMind AI',
+        durationMinutes: 30
+      })
+      await api.post(`/quizzes/${quiz.id}/questions/import`, importQuestionsPayload())
+      toast.success(`Quiz « ${title} » créé avec ${aiResult.questions.length} questions !`)
+      setShowImportModal(false)
+      setImportTitle('')
+      setTab('quizzes')
+      loadData()
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? err.response?.data?.error ?? 'Erreur création')
+    } finally { setImporting(false) }
+  }
+
+  const importToExistingExam = async () => {
+    if (!aiResult?.questions?.length) {
+      toast.error('Aucune question à importer')
+      return
+    }
+    const examId = importExamId || (aiTarget?.type === 'exam' ? aiTarget.id : null)
+    if (!examId) {
+      toast.error('Sélectionnez un examen cible')
+      return
+    }
+    setImporting(true)
+    try {
+      await api.post(`/exams/${examId}/questions/import`, importQuestionsPayload())
+      toast.success('Questions ajoutées à l\'examen !')
+      setTab('exams')
+      loadData()
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? err.response?.data?.error ?? 'Erreur import examen')
+    } finally { setImporting(false) }
+  }
+
+  const createExamAndImport = async e => {
+    e.preventDefault()
+    if (!aiResult?.questions?.length) {
+      toast.error('Aucune question à importer')
+      return
+    }
+    const title = importExamTitle.trim() || `Examen IA — ${new Date().toLocaleDateString('fr-FR')}`
+    const now = new Date()
+    const end = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+    setImporting(true)
+    try {
+      const { data: exam } = await api.post('/exams', {
+        title,
+        description: 'Questions générées par QuizMind AI',
+        dateDebut: now.toISOString().slice(0, 16),
+        dateFin: end.toISOString().slice(0, 16),
+        durationMinutes: 60
+      })
+      await api.post(`/exams/${exam.id}/questions/import`, importQuestionsPayload())
+      toast.success(`Examen « ${title} » créé avec ${aiResult.questions.length} questions !`)
+      setShowImportExamModal(false)
+      setImportExamTitle('')
+      setTab('exams')
+      loadData()
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? err.response?.data?.error ?? 'Erreur création examen')
+    } finally { setImporting(false) }
+  }
+
+  const openViewQuestions = async (type, id, title) => {
+    try {
+      let questions = []
+      if (type === 'quiz') {
+        const { data } = await api.get(`/quizzes/${id}`)
+        questions = data.questions ?? []
+      } else {
+        const { data } = await api.get(`/exams/${id}/questions`)
+        questions = data ?? []
+      }
+      setViewDetail({ type, id, title, questions })
+    } catch {
+      toast.error('Impossible de charger les questions')
+    }
+  }
+
+  const reviewLastGeneration = () => {
+    if (aiResult?.questions?.length) {
+      setTab('ai')
+      return
+    }
+    try {
+      const saved = sessionStorage.getItem(AI_RESULT_STORAGE_KEY)
+      if (saved) {
+        setAiResult(JSON.parse(saved))
+        setTab('ai')
+      } else {
+        toast.error('Aucune génération IA en mémoire')
+      }
+    } catch {
+      toast.error('Impossible de relire la dernière génération')
+    }
   }
 
   const statusBadge = s => {
@@ -190,6 +373,10 @@ export default function DashboardProf() {
                           <td><span className={`badge ${q.isActive?'badge-green':'badge-red'}`}>{q.isActive?'Actif':'Inactif'}</span></td>
                           <td>
                             <div className="flex gap-2">
+                              <button className="btn btn-ghost btn-sm" title="Voir les questions"
+                                onClick={() => openViewQuestions('quiz', q.id, q.title)}>
+                                <Eye size={14} />
+                              </button>
                               <button className="btn btn-ghost btn-sm" onClick={() => { setAiTarget({type:'quiz',id:q.id}); setTab('ai') }}>
                                 <Brain size={14} /> IA
                               </button>
@@ -215,7 +402,7 @@ export default function DashboardProf() {
               : <div className="table-wrapper">
                   <table>
                     <thead><tr>
-                      <th>Titre</th><th>Début</th><th>Fin</th><th>Durée</th><th>Statut</th><th>Actions</th>
+                      <th>Titre</th><th>Début</th><th>Fin</th><th>Durée</th><th>Questions</th><th>Statut</th><th>Actions</th>
                     </tr></thead>
                     <tbody>
                       {exams.map(ex => (
@@ -224,9 +411,17 @@ export default function DashboardProf() {
                           <td style={{fontSize:12}}>{new Date(ex.dateDebut).toLocaleString('fr-FR')}</td>
                           <td style={{fontSize:12}}>{new Date(ex.dateFin).toLocaleString('fr-FR')}</td>
                           <td>{ex.durationMinutes} min</td>
+                          <td>{ex.totalQuestions ?? 0}</td>
                           <td>{statusBadge(ex.statut)}</td>
                           <td>
                             <div className="flex gap-2">
+                              <button className="btn btn-ghost btn-sm" title="Voir les questions"
+                                onClick={() => openViewQuestions('exam', ex.id, ex.title)}>
+                                <Eye size={14} />
+                              </button>
+                              <button className="btn btn-ghost btn-sm" onClick={() => { setAiTarget({type:'exam',id:ex.id}); setTab('ai') }}>
+                                <Brain size={14} /> IA
+                              </button>
                               {ex.statut === 'DRAFT' || ex.statut === 'SCHEDULED' ? (
                                 <button className="btn btn-secondary btn-sm" onClick={() => startExam(ex.id)}>
                                   <Play size={14} /> Démarrer
@@ -247,6 +442,13 @@ export default function DashboardProf() {
         )}
 
         {/* ── Tab: IA ── */}
+        {tab === 'ai' && (
+          <div style={{ marginBottom: 16 }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={reviewLastGeneration}>
+              <Eye size={14} /> Revoir la dernière génération IA
+            </button>
+          </div>
+        )}
         {tab === 'ai' && (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
             <div className="card">
@@ -291,7 +493,7 @@ export default function DashboardProf() {
                 )}
                 <button id="btn-generate-ai" type="submit" className="btn btn-primary btn-full"
                   disabled={aiLoading || (!pdfFile && !aiConfig.text)}>
-                  {aiLoading ? 'Génération en cours...' : <><Brain size={16} /> Générer avec GPT-4</>}
+                  {aiLoading ? 'Génération en cours...' : <><Brain size={16} /> Générer avec l'IA</>}
                 </button>
               </form>
             </div>
@@ -303,16 +505,71 @@ export default function DashboardProf() {
               </p>}
               {aiLoading && <div className="text-center" style={{ marginTop: 40 }}>
                 <div className="spinner" style={{ margin: 'auto' }} />
-                <p className="text-muted" style={{ marginTop: 16 }}>GPT-4 génère vos questions...</p>
+                <p className="text-muted" style={{ marginTop: 16 }}>L'IA génère vos questions...</p>
               </div>}
-              {aiResult && (
-                <div style={{ overflow: 'auto', maxHeight: 500 }}>
-                  <pre style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                    {typeof aiResult === 'string'
-                      ? JSON.stringify(JSON.parse(aiResult), null, 2)
-                      : JSON.stringify(aiResult, null, 2)}
-                  </pre>
-                </div>
+              {aiResult && !aiResult.error && aiResult.questions?.length > 0 && (
+                <>
+                  <QuestionsPreview questions={aiResult.questions} maxHeight={360} />
+                  <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
+                    <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>Enregistrer dans un quiz</p>
+                    {quizzes.length > 0 && (
+                      <div className="form-group">
+                        <label className="form-label">Quiz existant</label>
+                        <select className="form-select" value={importQuizId}
+                          onChange={e => setImportQuizId(e.target.value)}>
+                          <option value="">— Choisir un quiz —</option>
+                          {quizzes.map(q => (
+                            <option key={q.id} value={q.id}>{q.title} ({q.totalQuestions ?? 0} q.)</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <div className="flex gap-2" style={{ flexWrap: 'wrap', marginTop: 12 }}>
+                      <button type="button" className="btn btn-primary btn-sm"
+                        disabled={importing || !importQuizId}
+                        onClick={importToExistingQuiz}>
+                        <Save size={14} /> {importing ? 'Import...' : 'Ajouter au quiz'}
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm"
+                        disabled={importing}
+                        onClick={() => { setImportTitle(''); setShowImportModal(true) }}>
+                        <Plus size={14} /> Nouveau quiz
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16, marginTop: 20 }}>
+                    <p style={{ fontSize: 13, fontWeight: 600, marginBottom: 12 }}>Enregistrer dans un examen</p>
+                    {exams.length > 0 && (
+                      <div className="form-group">
+                        <label className="form-label">Examen existant</label>
+                        <select className="form-select" value={importExamId}
+                          onChange={e => setImportExamId(e.target.value)}>
+                          <option value="">— Choisir un examen —</option>
+                          {exams.map(ex => (
+                            <option key={ex.id} value={ex.id}>{ex.title} ({ex.totalQuestions ?? 0} q.)</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <div className="flex gap-2" style={{ flexWrap: 'wrap', marginTop: 12 }}>
+                      <button type="button" className="btn btn-primary btn-sm"
+                        disabled={importing || !importExamId}
+                        onClick={importToExistingExam}>
+                        <Save size={14} /> {importing ? 'Import...' : "Ajouter à l'examen"}
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm"
+                        disabled={importing}
+                        onClick={() => { setImportExamTitle(''); setShowImportExamModal(true) }}>
+                        <Plus size={14} /> Nouvel examen
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+              {aiResult && (aiResult.error || !aiResult.questions?.length) && (
+                <pre style={{ fontSize: 12, color: aiResult?.error ? 'var(--danger)' : 'var(--text-muted)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                  {JSON.stringify(aiResult, null, 2)}
+                </pre>
               )}
             </div>
           </div>
@@ -385,6 +642,76 @@ export default function DashboardProf() {
               <div className="flex gap-2" style={{ marginTop: 16 }}>
                 <button type="submit" className="btn btn-primary">Créer</button>
                 <button type="button" className="btn btn-ghost" onClick={() => setShowExamModal(false)}>Annuler</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showImportExamModal && (
+        <div style={modalOverlay}>
+          <div className="card" style={{ width: 480, maxWidth: '90vw' }}>
+            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📋 Créer un examen avec ces questions</h2>
+            <form onSubmit={createExamAndImport}>
+              <div className="form-group">
+                <label className="form-label">Titre de l'examen</label>
+                <input type="text" className="form-input" required placeholder="Ex. POO — Examen final"
+                  value={importExamTitle} onChange={e => setImportExamTitle(e.target.value)} />
+              </div>
+              <p className="text-muted" style={{ fontSize: 13, marginBottom: 16 }}>
+                {aiResult?.questions?.length ?? 0} question(s) seront importées.
+              </p>
+              <div className="flex gap-2">
+                <button type="submit" className="btn btn-primary" disabled={importing}>
+                  {importing ? 'Création...' : 'Créer et importer'}
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => setShowImportExamModal(false)}>Annuler</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {viewDetail && (
+        <div style={modalOverlay}>
+          <div className="card" style={{ width: 640, maxWidth: '95vw', maxHeight: '90vh', overflow: 'auto' }}>
+            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>
+              Questions — {viewDetail.title}
+            </h2>
+            <p className="text-muted" style={{ fontSize: 13, marginBottom: 16 }}>
+              {viewDetail.type === 'exam' ? 'Examen' : 'Quiz'} · {viewDetail.questions?.length ?? 0} question(s)
+            </p>
+            <QuestionsPreview questions={viewDetail.questions} maxHeight={480} />
+            <div className="flex gap-2" style={{ marginTop: 20 }}>
+              <button type="button" className="btn btn-ghost" onClick={() => setViewDetail(null)}>Fermer</button>
+              <button type="button" className="btn btn-secondary btn-sm"
+                onClick={() => { setAiTarget({ type: viewDetail.type, id: viewDetail.id }); setTab('ai'); setViewDetail(null) }}>
+                <Brain size={14} /> Générer plus via IA
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Import IA → Quiz ── */}
+      {showImportModal && (
+        <div style={modalOverlay}>
+          <div className="card" style={{ width: 480, maxWidth: '90vw' }}>
+            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📝 Créer un quiz avec ces questions</h2>
+            <form onSubmit={createQuizAndImport}>
+              <div className="form-group">
+                <label className="form-label">Titre du quiz</label>
+                <input type="text" className="form-input" required placeholder="Ex. POO Java — Chapitre 1"
+                  value={importTitle} onChange={e => setImportTitle(e.target.value)} />
+              </div>
+              <p className="text-muted" style={{ fontSize: 13, marginBottom: 16 }}>
+                {aiResult?.questions?.length ?? 0} question(s) seront importées.
+              </p>
+              <div className="flex gap-2">
+                <button type="submit" className="btn btn-primary" disabled={importing}>
+                  {importing ? 'Création...' : 'Créer et importer'}
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => setShowImportModal(false)}>Annuler</button>
               </div>
             </form>
           </div>

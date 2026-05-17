@@ -18,7 +18,12 @@ export default function Register() {
       toast.success('Compte créé ! Connectez-vous.')
       navigate('/login')
     } catch (err) {
-      toast.error(err.response?.data || 'Erreur lors de l\'inscription')
+      if (!err.response) {
+        toast.error('Impossible de joindre le serveur. Lance le backend (port 8081) et npm run dev.')
+      } else {
+        const msg = err.response?.data
+        toast.error(typeof msg === 'string' ? msg : 'Erreur lors de l\'inscription')
+      }
     } finally {
       setLoading(false)
     }

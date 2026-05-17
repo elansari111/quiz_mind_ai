@@ -1,7 +1,11 @@
 package com.quizmindai.controller;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quizmindai.ai.AIService;
 import com.quizmindai.service.PdfService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,15 +26,16 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/ai")
-@CrossOrigin(origins = "*", maxAge = 3600)
 public class AIController {
 
     private final AIService aiService;
     private final PdfService pdfService;
+    private final ObjectMapper objectMapper;
 
-    public AIController(AIService aiService, PdfService pdfService) {
+    public AIController(AIService aiService, PdfService pdfService, ObjectMapper objectMapper) {
         this.aiService = aiService;
         this.pdfService = pdfService;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -39,14 +44,14 @@ public class AIController {
      */
     @PostMapping("/generate/from-text")
     @PreAuthorize("hasRole('PROF')")
-    public ResponseEntity<String> generateFromText(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<JsonNode> generateFromText(@RequestBody Map<String, Object> body) {
         String text = (String) body.getOrDefault("text", "");
-        int nb = (int) body.getOrDefault("nbQuestions", 5);
+        int nb = intFromBody(body, "nbQuestions", 5);
         String type = (String) body.getOrDefault("type", "QCM");
         String difficulty = (String) body.getOrDefault("difficulty", "medium");
 
         if (text.isBlank()) {
-            return ResponseEntity.badRequest().body("{\"error\": \"Le texte est requis\"}");
+            return errorEntity(HttpStatus.BAD_REQUEST, "Le texte est requis");
         }
 
         String result = switch (type.toUpperCase()) {
@@ -55,9 +60,7 @@ public class AIController {
             default                          -> aiService.generateQCMFromText(text, nb, difficulty);
         };
 
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(result);
+        return toJsonEntity(result);
     }
 
     /**
@@ -66,7 +69,7 @@ public class AIController {
      */
     @PostMapping(value = "/generate/from-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('PROF')")
-    public ResponseEntity<String> generateFromPdf(
+    public ResponseEntity<JsonNode> generateFromPdf(
             @RequestParam("file") MultipartFile file,
             @RequestParam(defaultValue = "5") int nbQuestions,
             @RequestParam(defaultValue = "QCM") String type,
@@ -75,7 +78,7 @@ public class AIController {
         try {
             String text = pdfService.extractTextFromPdf(file);
             if (text.isBlank()) {
-                return ResponseEntity.badRequest().body("{\"error\": \"Impossible d'extraire le texte du PDF\"}");
+                return errorEntity(HttpStatus.BAD_REQUEST, "Impossible d'extraire le texte du PDF");
             }
 
             String result = switch (type.toUpperCase()) {
@@ -84,15 +87,12 @@ public class AIController {
                 default           -> aiService.generateQCMFromText(text, nbQuestions, difficulty);
             };
 
-            return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(result);
+            return toJsonEntity(result);
 
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body("{\"error\": \"" + e.getMessage() + "\"}");
+            return errorEntity(HttpStatus.BAD_REQUEST, e.getMessage());
         } catch (IOException e) {
-            return ResponseEntity.internalServerError()
-                    .body("{\"error\": \"Erreur lors du traitement du PDF\"}");
+            return errorEntity(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur lors du traitement du PDF");
         }
     }
 
@@ -122,5 +122,32 @@ public class AIController {
 
         String explanation = aiService.explainAnswer(question, correctAnswer);
         return ResponseEntity.ok("{\"explanation\": \"" + explanation + "\"}");
+    }
+
+    private ResponseEntity<JsonNode> toJsonEntity(String jsonString) {
+        try {
+            return ResponseEntity.ok(objectMapper.readTree(jsonString));
+        } catch (JsonProcessingException e) {
+            return errorEntity(HttpStatus.INTERNAL_SERVER_ERROR, "Réponse IA illisible");
+        }
+    }
+
+    private ResponseEntity<JsonNode> errorEntity(HttpStatus status, String message) {
+        return ResponseEntity.status(status)
+                .body(objectMapper.createObjectNode().put("error", message));
+    }
+
+    private static int intFromBody(Map<String, Object> body, String key, int defaultValue) {
+        Object value = body.get(key);
+        if (value == null) {
+            return defaultValue;
+        }
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String string) {
+            return Integer.parseInt(string);
+        }
+        return defaultValue;
     }
 }

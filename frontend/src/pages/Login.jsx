@@ -18,8 +18,15 @@ export default function Login() {
       toast.success(`Bienvenue, ${user.firstName} !`)
       if (user.roles?.includes('ROLE_PROF')) navigate('/dashboard-prof')
       else navigate('/dashboard-etudiant')
-    } catch {
-      toast.error('Email ou mot de passe incorrect')
+    } catch (err) {
+      const msg = err.response?.data
+      if (!err.response) {
+        toast.error('Impossible de joindre le serveur. Lance le backend (port 8081) et npm run dev.')
+      } else if (typeof msg === 'string' && msg.length < 120) {
+        toast.error(msg)
+      } else {
+        toast.error('Email ou mot de passe incorrect')
+      }
     } finally {
       setLoading(false)
     }

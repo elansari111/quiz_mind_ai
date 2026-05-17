@@ -1,7 +1,7 @@
 package com.quizmindai.service;
 
+import com.quizmindai.dto.ImportAiQuestionsRequest;
 import com.quizmindai.dto.QuizDto;
-import com.quizmindai.entity.Quiz;
 
 import java.util.List;
 import java.util.Optional;
@@ -27,4 +27,6 @@ public interface QuizService {
     QuizDto deactivateQuiz(Long id);
     
     List<QuizDto> searchQuizzesByTitle(String title);
+
+    QuizDto importAiQuestions(Long quizId, ImportAiQuestionsRequest request, Long ownerId);
 }

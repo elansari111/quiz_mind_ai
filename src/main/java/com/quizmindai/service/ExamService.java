@@ -2,9 +2,11 @@ package com.quizmindai.service;
 
 import com.quizmindai.dto.ExamRequest;
 import com.quizmindai.dto.ExamResponse;
-import com.quizmindai.entity.Exam.ExamStatus;
+import com.quizmindai.dto.ImportAiQuestionsRequest;
+import com.quizmindai.dto.QuestionDto;
 
 import java.util.List;
+import com.quizmindai.entity.Exam.ExamStatus;
 
 public interface ExamService {
 
@@ -29,4 +31,8 @@ public interface ExamService {
 
     /** Termine un examen et notifie via WebSocket */
     ExamResponse finishExam(Long id, String professorEmail);
+
+    ExamResponse importAiQuestions(Long examId, ImportAiQuestionsRequest request, String professorEmail);
+
+    List<QuestionDto> getExamQuestions(Long examId, boolean revealCorrectAnswers);
 }

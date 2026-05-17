@@ -1,5 +1,6 @@
 package com.quizmindai.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -35,6 +36,10 @@ public class AnswerDto {
     public void setId(Long id) { this.id = id; }
     public String getAnswerText() { return answerText; }
     public void setAnswerText(String answerText) { this.answerText = answerText; }
+
+    /** Alias pour le frontend (format IA / ExamPage). */
+    @JsonProperty("text")
+    public String getText() { return answerText; }
     public Boolean getIsCorrect() { return isCorrect; }
     public void setIsCorrect(Boolean isCorrect) { this.isCorrect = isCorrect; }
     public Integer getOrderIndex() { return orderIndex; }

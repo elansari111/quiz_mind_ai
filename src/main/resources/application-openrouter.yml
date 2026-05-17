@@ -1,0 +1,13 @@
+# Profil pour clés OpenRouter (sk-or-v1-...) — lancer avec :
+#   spring.profiles.active=openrouter
+# et OPENROUTER_API_KEY=sk-or-v1-...
+spring:
+  ai:
+    openai:
+      base-url: https://openrouter.ai/api
+      chat:
+        options:
+          model: openrouter/free
+          http-headers:
+            HTTP-Referer: http://localhost:8081
+            X-Title: Quiz Mind AI

@@ -26,7 +26,6 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/submissions")
-@CrossOrigin(origins = "*", maxAge = 3600)
 public class SubmissionController {
 
     private final SubmissionService submissionService;

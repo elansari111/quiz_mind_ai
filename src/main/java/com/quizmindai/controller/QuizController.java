@@ -1,5 +1,6 @@
 package com.quizmindai.controller;
 
+import com.quizmindai.dto.ImportAiQuestionsRequest;
 import com.quizmindai.dto.QuizDto;
 import com.quizmindai.entity.User;
 import com.quizmindai.service.QuizService;
@@ -25,7 +26,6 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/quizzes")
-@CrossOrigin(origins = "*", maxAge = 3600)
 public class QuizController {
 
     private final QuizService quizService;
@@ -102,5 +102,16 @@ public class QuizController {
     public ResponseEntity<Void> deleteQuiz(@PathVariable Long id) {
         quizService.deleteQuiz(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Importe les questions générées par l'IA dans un quiz existant. */
+    @PostMapping("/{id}/questions/import")
+    @PreAuthorize("hasRole('PROF')")
+    public ResponseEntity<QuizDto> importAiQuestions(
+            @PathVariable Long id,
+            @Valid @RequestBody ImportAiQuestionsRequest request,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        Long userId = ((User) currentUser).getId();
+        return ResponseEntity.ok(quizService.importAiQuestions(id, request, userId));
     }
 }

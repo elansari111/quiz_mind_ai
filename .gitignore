@@ -1,32 +1,43 @@
+# ============================================================================
+# Quiz Mind AI - .gitignore
+# ============================================================================
+
+# Documentation files (auto-generated help)
 HELP.md
 
-# Maven
+# ============================================================================
+# BACKEND (Java / Maven)
+# ============================================================================
+
+# Maven build
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
 
-# Frontend (Node.js)
-frontend/node_modules/
-frontend/dist/
-frontend/build/
-frontend/.vite/
-
-# IDE
-### STS ###
+# IDE & Editors
+### Eclipse / STS ###
 .apt_generated
 .classpath
 .factorypath
 .project
-.settings
+.settings/
 .springBeans
 .sts4-cache
+bin/
 
 ### IntelliJ IDEA ###
-.idea
+.idea/
 *.iws
 *.iml
 *.ipr
+*.iws
+*.idearun/
 
 ### NetBeans ###
 /nbproject/private/
@@ -34,48 +45,180 @@ frontend/.vite/
 /dist/
 /nbdist/
 /.nb-gradle/
+/build/
 
 ### VS Code ###
 .vscode/
+*.code-workspace
 
-# Logs
+### JetBrains / General IDE ###
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+*.sublime-project
+*.sublime-workspace
+
+# ============================================================================
+# FRONTEND (Node.js / React / Vite)
+# ============================================================================
+
+# Dependencies
+frontend/node_modules/
+frontend/package-lock.json
+frontend/yarn.lock
+frontend/pnpm-lock.yaml
+
+# Build outputs
+frontend/dist/
+frontend/build/
+frontend/.vite/
+frontend/out/
+
+# Vite cache
+frontend/.vite/
+frontend/.vitepress/
+
+# ============================================================================
+# LOGGING & MONITORING
+# ============================================================================
+
 *.log
 logs/
+log/
+*.stacktrace
+debug.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Configuration locale
+# ============================================================================
+# ENVIRONMENT & CONFIGURATION
+# ============================================================================
+
+# Local configuration (NEVER COMMIT SECRETS!)
 application-local.properties
 application-local.yml
+application-dev.yml
+application-prod.yml
 .env
+.env.local
+.env.*.local
+.env.production
 
-# Base de données locale
+# IDE local settings
+.vscode/settings.json
+.idea/workspace.xml
+.idea/tasks.xml
+
+# ============================================================================
+# DATABASE (Local development only)
+# ============================================================================
+
 *.db
 *.sqlite
+*.sqlite3
 *.h2.db
+*.mdb
+*.accdb
+/data/
+/db/
 
-# Uploads et fichiers temporaires
+# ============================================================================
+# FILE UPLOADS & TEMPORARY FILES
+# ============================================================================
+
 uploads/
+uploads/pdf/
 temp/
 tmp/
-
-# Système d'exploitation
-.DS_Store
-Thumbs.db
-
-# Fichiers temporaires
+cache/
+.cache/
+tmp_uploads/
 *.tmp
 *.temp
+*.tempfile
+*.bak
+*.backup
 
-# Cache et dépendances
-.cache/
-.npm/
-.yarn/
-.pnpm-store/
+# ============================================================================
+# TESTING & COVERAGE
+# ============================================================================
 
-# Coverage et rapports
 coverage/
 .nyc_output/
 test-results/
+test-reports/
+htmlcov/
+.coverage
+.pytest_cache/
+*.lcov
 
-# Docker
+# ============================================================================
+# DEPENDENCIES & CACHING
+# ============================================================================
+
+.npm/
+.yarn/
+.pnpm-store/
+node_modules/
+.m2/
+.gradle/
+.ivy/
+
+# ============================================================================
+# OPERATING SYSTEM
+# ============================================================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Windows
+Thumbs.db
+desktop.ini
+.lnk
+$RECYCLE.BIN/
+
+# Linux
+.directory
+.Trash
+
+# ============================================================================
+# DOCKER & DEPLOYMENT
+# ============================================================================
+
 .dockerignore
 Dockerfile.local
+docker-compose.override.yml
+.docker/
+
+# ============================================================================
+# BUILD ARTIFACTS & DISTRIBUTION
+# ============================================================================
+
+dist/
+build/
+/bin/
+/lib/
+*.o
+*.so
+*.dylib
+
+# ============================================================================
+# MISC
+# ============================================================================
+
+# Cursor
+.cursor/
+
+# OS-specific
+*.class
+*.clazz
+.LSOverride

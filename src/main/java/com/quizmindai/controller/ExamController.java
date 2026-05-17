@@ -2,6 +2,8 @@ package com.quizmindai.controller;
 
 import com.quizmindai.dto.ExamRequest;
 import com.quizmindai.dto.ExamResponse;
+import com.quizmindai.dto.ImportAiQuestionsRequest;
+import com.quizmindai.dto.QuestionDto;
 import com.quizmindai.entity.Exam.ExamStatus;
 import com.quizmindai.service.ExamService;
 import jakarta.validation.Valid;
@@ -29,7 +31,6 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/exams")
-@CrossOrigin(origins = "*", maxAge = 3600)
 public class ExamController {
 
     private final ExamService examService;
@@ -103,5 +104,23 @@ public class ExamController {
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails currentUser) {
         return ResponseEntity.ok(examService.finishExam(id, currentUser.getUsername()));
+    }
+
+    @GetMapping("/{id}/questions")
+    public ResponseEntity<List<QuestionDto>> getExamQuestions(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        boolean reveal = currentUser.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_PROF"));
+        return ResponseEntity.ok(examService.getExamQuestions(id, reveal));
+    }
+
+    @PostMapping("/{id}/questions/import")
+    @PreAuthorize("hasRole('PROF')")
+    public ResponseEntity<ExamResponse> importAiQuestions(
+            @PathVariable Long id,
+            @Valid @RequestBody ImportAiQuestionsRequest request,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        return ResponseEntity.ok(examService.importAiQuestions(id, request, currentUser.getUsername()));
     }
 }
