@@ -10,9 +10,15 @@ spring:
     password: # ← Mets ton mot de passe MySQL ici
 
   # ─── JPA / Hibernate ────────────────────────────────────────────
+  sql:
+    init:
+      mode: always
+      continue-on-error: true
+
   jpa:
     hibernate:
       ddl-auto: update
+    defer-datasource-initialization: true
     show-sql: true
     open-in-view: false
     properties:

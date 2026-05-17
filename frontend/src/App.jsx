@@ -6,6 +6,10 @@ import Register       from './pages/Register'
 import DashboardProf  from './pages/DashboardProf'
 import DashboardStudent from './pages/DashboardStudent'
 import ExamPage       from './pages/ExamPage'
+import StudentDashboard from './pages/StudentDashboard'
+import QuizPlayer     from './pages/QuizPlayer'
+import TeacherDashboard from './pages/TeacherDashboard'
+import EvalNotificationsBridge from './components/EvalNotificationsBridge'
 import './index.css'
 
 // Guard: redirige vers /login si non connecté
@@ -40,6 +44,18 @@ function AppRoutes() {
         <PrivateRoute><ExamPage /></PrivateRoute>
       }/>
 
+      <Route path="/student-dashboard" element={
+        <PrivateRoute role="ROLE_ETUDIANT"><StudentDashboard /></PrivateRoute>
+      }/>
+
+      <Route path="/quiz/play/:tentativeId" element={
+        <PrivateRoute role="ROLE_ETUDIANT"><QuizPlayer /></PrivateRoute>
+      }/>
+
+      <Route path="/teacher-dashboard" element={
+        <PrivateRoute role="ROLE_PROF"><TeacherDashboard /></PrivateRoute>
+      }/>
+
       {/* Redirection racine selon le rôle */}
       <Route path="/" element={
         user
@@ -58,6 +74,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <EvalNotificationsBridge />
         <Toaster
           position="top-right"
           toastOptions={{
