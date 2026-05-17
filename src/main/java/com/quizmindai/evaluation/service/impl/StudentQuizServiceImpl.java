@@ -61,7 +61,7 @@ public class StudentQuizServiceImpl implements StudentQuizService {
                 ? tabSessionId
                 : UUID.randomUUID().toString();
 
-        Optional<TentativeQuiz> existing = tentativeRepository.findByEtudiantIdAndQuizIdAndStatut(
+        Optional<TentativeQuiz> existing = tentativeRepository.findByEtudiant_IdAndQuiz_IdAndStatut(
                 studentId, quizId, StatutTentative.EN_COURS);
 
         if (existing.isPresent()) {

@@ -13,12 +13,12 @@ import java.util.Optional;
 @Repository
 public interface TentativeQuizRepository extends JpaRepository<TentativeQuiz, Long> {
 
-    List<TentativeQuiz> findByEtudiantId(Long etudiantId);
+    List<TentativeQuiz> findByEtudiant_Id(Long etudiantId);
 
-    Optional<TentativeQuiz> findByEtudiantIdAndQuizIdAndStatut(
+    Optional<TentativeQuiz> findByEtudiant_IdAndQuiz_IdAndStatut(
             Long etudiantId, Long quizId, StatutTentative statut);
 
-    boolean existsByEtudiantIdAndQuizIdAndStatut(
+    boolean existsByEtudiant_IdAndQuiz_IdAndStatut(
             Long etudiantId, Long quizId, StatutTentative statut);
 
     @Query("""
@@ -58,8 +58,8 @@ public interface TentativeQuizRepository extends JpaRepository<TentativeQuiz, Lo
             WHERE e.id = :studentId AND t.quiz.id = :quizId
             ORDER BY t.dateDebut DESC
             """)
-    List<TentativeQuiz> findByEtudiantIdAndQuizId(
+    List<TentativeQuiz> findByEtudiant_IdAndQuiz_Id(
             @Param("studentId") Long studentId, @Param("quizId") Long quizId);
 
-    long countByQuizId(Long quizId);
+    long countByQuiz_Id(Long quizId);
 }

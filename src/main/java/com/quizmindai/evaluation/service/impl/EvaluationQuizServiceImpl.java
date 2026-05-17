@@ -90,7 +90,7 @@ public class EvaluationQuizServiceImpl implements EvaluationQuizService {
             throw new IllegalArgumentException("Ce quiz n'est pas encore disponible");
         }
 
-        if (tentativeRepository.existsByEtudiantIdAndQuizIdAndStatut(
+        if (tentativeRepository.existsByEtudiant_IdAndQuiz_IdAndStatut(
                 studentId, quizId, StatutTentative.TERMINE)) {
             throw new IllegalArgumentException("Vous avez déjà terminé ce quiz");
         }
@@ -99,7 +99,7 @@ public class EvaluationQuizServiceImpl implements EvaluationQuizService {
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur", studentId));
 
         TentativeQuiz tentative = tentativeRepository
-                .findByEtudiantIdAndQuizIdAndStatut(studentId, quizId, StatutTentative.EN_COURS)
+                .findByEtudiant_IdAndQuiz_IdAndStatut(studentId, quizId, StatutTentative.EN_COURS)
                 .orElseGet(() -> {
                     TentativeQuiz t = new TentativeQuiz();
                     t.setEtudiant(etudiant);

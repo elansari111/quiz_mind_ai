@@ -177,7 +177,7 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
         dto.setDateDebut(quiz.getDateDebut());
         dto.setDateCreation(quiz.getDateCreation());
         dto.setActif(quiz.getActif());
-        dto.setNombreTentatives((int) tentativeRepository.countByQuizId(quiz.getId()));
+        dto.setNombreTentatives((int) tentativeRepository.countByQuiz_Id(quiz.getId()));
         return dto;
     }
 
