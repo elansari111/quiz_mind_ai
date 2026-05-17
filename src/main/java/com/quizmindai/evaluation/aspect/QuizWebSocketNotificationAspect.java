@@ -80,7 +80,7 @@ public class QuizWebSocketNotificationAspect {
     }
 
     private int computeTotalPoints(Long quizId) {
-        return questionRepository.findByQuizIdOrderByIdAsc(quizId).stream()
+        return questionRepository.findByQuiz_IdOrderByIdAsc(quizId).stream()
                 .mapToInt(q -> q.getPoints() != null ? q.getPoints() : 0)
                 .sum();
     }

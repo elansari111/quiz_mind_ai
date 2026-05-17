@@ -118,7 +118,7 @@ public class EvaluationQuizServiceImpl implements EvaluationQuizService {
         dto.setTentativeId(tentative.getId());
         dto.setTentativeDateDebut(tentative.getDateDebut());
 
-        List<QuestionDTO> questions = questionRepository.findByQuizIdOrderByIdAsc(quizId).stream()
+        List<QuestionDTO> questions = questionRepository.findByQuiz_IdOrderByIdAsc(quizId).stream()
                 .map(this::toQuestionDtoForStudent)
                 .collect(Collectors.toList());
         dto.setQuestions(questions);
@@ -145,7 +145,7 @@ public class EvaluationQuizServiceImpl implements EvaluationQuizService {
         }
 
         Map<Long, QuestionEval> questionsById = questionRepository
-                .findByQuizIdOrderByIdAsc(tentative.getQuiz().getId()).stream()
+                .findByQuiz_IdOrderByIdAsc(tentative.getQuiz().getId()).stream()
                 .collect(Collectors.toMap(QuestionEval::getId, Function.identity()));
 
         int score = 0;

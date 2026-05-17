@@ -65,7 +65,7 @@ public class StudentQuizzesServiceImpl implements StudentQuizzesService {
         dto.setDateDebut(tentative.getDateDebut());
         dto.setDureeMinutes(quiz.getDureeMinutes());
         dto.setDeadline(tentative.getDateDebut().plusMinutes(quiz.getDureeMinutes()));
-        dto.setQuestions(questionRepository.findByQuizIdOrderByIdAsc(quiz.getId()).stream()
+        dto.setQuestions(questionRepository.findByQuiz_IdOrderByIdAsc(quiz.getId()).stream()
                 .map(this::toQuestionForStudent)
                 .collect(Collectors.toList()));
         return dto;
@@ -85,7 +85,7 @@ public class StudentQuizzesServiceImpl implements StudentQuizzesService {
             throw new IllegalArgumentException("La tentative n'est pas encore terminée");
         }
 
-        List<QuestionEval> questions = questionRepository.findByQuizIdOrderByIdAsc(tentative.getQuiz().getId());
+        List<QuestionEval> questions = questionRepository.findByQuiz_IdOrderByIdAsc(tentative.getQuiz().getId());
         int totalPoints = questions.stream()
                 .mapToInt(q -> q.getPoints() != null ? q.getPoints() : 0)
                 .sum();

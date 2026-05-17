@@ -68,7 +68,7 @@ public class TeacherDashboardServiceImpl implements TeacherDashboardService {
         TentativeQuiz tentative = tentativeRepository.findByIdAndProfesseurId(tentativeId, profId)
                 .orElseThrow(() -> new ResourceNotFoundException("TentativeQuiz", tentativeId));
 
-        List<QuestionEval> questions = questionRepository.findByQuizIdOrderByIdAsc(tentative.getQuiz().getId());
+        List<QuestionEval> questions = questionRepository.findByQuiz_IdOrderByIdAsc(tentative.getQuiz().getId());
         int totalPoints = questions.stream()
                 .mapToInt(q -> q.getPoints() != null ? q.getPoints() : 0)
                 .sum();

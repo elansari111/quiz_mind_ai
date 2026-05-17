@@ -9,5 +9,5 @@ import java.util.List;
 @Repository
 public interface QuestionEvalRepository extends JpaRepository<QuestionEval, Long> {
 
-    List<QuestionEval> findByQuizIdOrderByIdAsc(Long quizId);
+    List<QuestionEval> findByQuiz_IdOrderByIdAsc(Long quizId);
 }

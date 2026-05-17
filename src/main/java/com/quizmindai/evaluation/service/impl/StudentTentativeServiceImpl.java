@@ -80,7 +80,7 @@ public class StudentTentativeServiceImpl implements StudentTentativeService {
                             + tentative.getQuiz().getDureeMinutes() + " minute(s) après le début)");
         }
 
-        List<QuestionEval> questions = questionRepository.findByQuizIdOrderByIdAsc(tentative.getQuiz().getId());
+        List<QuestionEval> questions = questionRepository.findByQuiz_IdOrderByIdAsc(tentative.getQuiz().getId());
         Map<Long, ReponseDTO> reponsesByQuestion = reponses == null ? Map.of() : reponses.stream()
                 .filter(r -> r.getQuestionId() != null)
                 .collect(Collectors.toMap(ReponseDTO::getQuestionId, Function.identity(), (a, b) -> b));
