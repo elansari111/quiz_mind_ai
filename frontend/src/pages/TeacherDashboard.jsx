@@ -27,6 +27,31 @@ export default function TeacherDashboard() {
   const [detailLoading, setDetailLoading] = useState(false)
   const stompRef = useRef(null)
 
+  const computeStats = () => {
+    if (!board || !board.quizzes) return { totalQuizzes: 0, activeQuizzes: 0, activeStudents: 0, finishedStudents: 0 }
+    
+    let totalQuizzes = board.quizzes.length
+    let activeQuizzes = board.quizzes.filter(q => q.actif).length
+    let activeStudents = 0
+    let finishedStudents = 0
+    
+    board.quizzes.forEach(q => {
+      if (q.etudiants) {
+        q.etudiants.forEach(e => {
+          if (e.statutCode === 'EN_COURS') {
+            activeStudents++
+          } else if (e.statutCode === 'TERMINE' || e.statutCode === 'EXPIRE') {
+            finishedStudents++
+          }
+        })
+      }
+    })
+    
+    return { totalQuizzes, activeQuizzes, activeStudents, finishedStudents }
+  }
+
+  const stats = computeStats()
+
   const loadBoard = useCallback(async () => {
     setLoading(true)
     try {
@@ -154,6 +179,52 @@ export default function TeacherDashboard() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {/* Live Stat Cards Grid */}
+            <div className="card-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20 }}>
+              <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(108, 99, 255, 0.05), rgba(108, 99, 255, 0.15))', border: '1px solid rgba(108, 99, 255, 0.25)', backdropFilter: 'blur(10px)', transition: 'all 0.3s ease' }}>
+                <div className="stat-icon" style={{ background: 'rgba(108, 99, 255, 0.15)', color: 'var(--primary)' }}>📚</div>
+                <div>
+                  <div className="stat-value">{stats.totalQuizzes}</div>
+                  <div className="stat-label">Quiz créés</div>
+                </div>
+              </div>
+              
+              <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(0, 212, 170, 0.05), rgba(0, 212, 170, 0.15))', border: '1px solid rgba(0, 212, 170, 0.25)', backdropFilter: 'blur(10px)', transition: 'all 0.3s ease' }}>
+                <div className="stat-icon" style={{ background: 'rgba(0, 212, 170, 0.15)', color: 'var(--secondary)' }}>🟢</div>
+                <div>
+                  <div className="stat-value">{stats.activeQuizzes}</div>
+                  <div className="stat-label">Quiz actifs</div>
+                </div>
+              </div>
+              
+              <div className="stat-card" style={{ 
+                background: stats.activeStudents > 0 ? 'linear-gradient(135deg, rgba(255, 184, 48, 0.1), rgba(255, 184, 48, 0.2))' : 'linear-gradient(135deg, rgba(139, 147, 184, 0.05), rgba(139, 147, 184, 0.15))', 
+                border: stats.activeStudents > 0 ? '1px solid rgba(255, 184, 48, 0.4)' : '1px solid var(--border)', 
+                backdropFilter: 'blur(10px)',
+                transition: 'all 0.5s ease',
+                boxShadow: stats.activeStudents > 0 ? '0 0 20px rgba(255, 184, 48, 0.15)' : 'none'
+              }}>
+                <div className="stat-icon" style={{ background: stats.activeStudents > 0 ? 'rgba(255, 184, 48, 0.15)' : 'rgba(139, 147, 184, 0.15)', color: 'var(--warning)' }}>⚡</div>
+                <div>
+                  <div className="stat-value" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {stats.activeStudents}
+                    {stats.activeStudents > 0 && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--warning)', display: 'inline-block', animation: 'pulse 1.2s infinite' }} />}
+                  </div>
+                  <div className="stat-label">Étudiants en direct</div>
+                </div>
+              </div>
+              
+              <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(255, 77, 109, 0.05), rgba(255, 77, 109, 0.15))', border: '1px solid rgba(255, 77, 109, 0.25)', backdropFilter: 'blur(10px)', transition: 'all 0.3s ease' }}>
+                <div className="stat-icon" style={{ background: 'rgba(255, 77, 109, 0.15)', color: 'var(--danger)' }}>🎓</div>
+                <div>
+                  <div className="stat-value">{stats.finishedStudents}</div>
+                  <div className="stat-label">Tentatives terminées</div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ height: 1, background: 'var(--border)', margin: '8px 0' }} />
+
             {(board?.quizzes ?? []).map((quiz) => (
               <div key={quiz.id} className="card">
                 <button
