@@ -41,6 +41,15 @@ export default function DashboardProf() {
   const [showImportExamModal, setShowImportExamModal] = useState(false)
   const [viewDetail, setViewDetail] = useState(null)
 
+  // Modals pour associations Quiz <-> Exam
+  const [showImportFromQuizModal, setShowImportFromQuizModal] = useState(false)
+  const [selectedExamId, setSelectedExamId] = useState(null)
+  const [selectedQuizId, setSelectedQuizId] = useState('')
+
+  const [showExportToExamModal, setShowExportToExamModal] = useState(false)
+  const [selectedQuizIdForExport, setSelectedQuizIdForExport] = useState(null)
+  const [selectedExamIdForExport, setSelectedExamIdForExport] = useState('')
+
   useEffect(() => { loadData() }, [])
 
   useEffect(() => {
@@ -255,6 +264,40 @@ export default function DashboardProf() {
     } finally { setImporting(false) }
   }
 
+  const importFromQuiz = async () => {
+    if (!selectedQuizId) {
+      toast.error('Sélectionnez un quiz source')
+      return
+    }
+    setImporting(true)
+    try {
+      await api.post(`/exams/${selectedExamId}/questions/import-quiz/${selectedQuizId}`)
+      toast.success('Questions du quiz ajoutées à l\'examen !')
+      setShowImportFromQuizModal(false)
+      setSelectedQuizId('')
+      loadData()
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Erreur lors de l\'import depuis le quiz')
+    } finally { setImporting(false) }
+  }
+
+  const exportToExam = async () => {
+    if (!selectedExamIdForExport) {
+      toast.error('Sélectionnez un examen cible')
+      return
+    }
+    setImporting(true)
+    try {
+      await api.post(`/exams/${selectedExamIdForExport}/questions/import-quiz/${selectedQuizIdForExport}`)
+      toast.success('Quiz exporté vers l\'examen !')
+      setShowExportToExamModal(false)
+      setSelectedExamIdForExport('')
+      loadData()
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Erreur lors de l\'export')
+    } finally { setImporting(false) }
+  }
+
   const openViewQuestions = async (type, id, title) => {
     try {
       let questions = []
@@ -377,6 +420,10 @@ export default function DashboardProf() {
                                 onClick={() => openViewQuestions('quiz', q.id, q.title)}>
                                 <Eye size={14} />
                               </button>
+                              <button className="btn btn-ghost btn-sm" title="Exporter vers un examen"
+                                onClick={() => { setSelectedQuizIdForExport(q.id); setShowExportToExamModal(true) }}>
+                                <ClipboardList size={14} />
+                              </button>
                               <button className="btn btn-ghost btn-sm" onClick={() => { setAiTarget({type:'quiz',id:q.id}); setTab('ai') }}>
                                 <Brain size={14} /> IA
                               </button>
@@ -418,6 +465,10 @@ export default function DashboardProf() {
                               <button className="btn btn-ghost btn-sm" title="Voir les questions"
                                 onClick={() => openViewQuestions('exam', ex.id, ex.title)}>
                                 <Eye size={14} />
+                              </button>
+                              <button className="btn btn-ghost btn-sm" title="Importer d'un quiz"
+                                onClick={() => { setSelectedExamId(ex.id); setShowImportFromQuizModal(true) }}>
+                                <BookOpen size={14} />
                               </button>
                               <button className="btn btn-ghost btn-sm" onClick={() => { setAiTarget({type:'exam',id:ex.id}); setTab('ai') }}>
                                 <Brain size={14} /> IA
@@ -714,6 +765,54 @@ export default function DashboardProf() {
                 <button type="button" className="btn btn-ghost" onClick={() => setShowImportModal(false)}>Annuler</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Import depuis Quiz → Exam ── */}
+      {showImportFromQuizModal && (
+        <div style={modalOverlay}>
+          <div className="card" style={{ width: 440, maxWidth: '90vw' }}>
+            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📥 Importer depuis un quiz</h2>
+            <div className="form-group">
+              <label className="form-label">Choisir le quiz source</label>
+              <select className="form-select" value={selectedQuizId} onChange={e => setSelectedQuizId(e.target.value)}>
+                <option value="">— Sélectionner un quiz —</option>
+                {quizzes.map(q => (
+                  <option key={q.id} value={q.id}>{q.title} ({q.totalQuestions} questions)</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex gap-2" style={{ marginTop: 16 }}>
+              <button className="btn btn-primary" onClick={importFromQuiz} disabled={importing || !selectedQuizId}>
+                {importing ? 'Importation...' : 'Importer'}
+              </button>
+              <button className="btn btn-ghost" onClick={() => setShowImportFromQuizModal(false)}>Annuler</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Export depuis Quiz → Exam ── */}
+      {showExportToExamModal && (
+        <div style={modalOverlay}>
+          <div className="card" style={{ width: 440, maxWidth: '90vw' }}>
+            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📤 Exporter vers un examen</h2>
+            <div className="form-group">
+              <label className="form-label">Choisir l'examen cible</label>
+              <select className="form-select" value={selectedExamIdForExport} onChange={e => setSelectedExamIdForExport(e.target.value)}>
+                <option value="">— Sélectionner un examen —</option>
+                {exams.filter(ex => ex.statut === 'DRAFT' || ex.statut === 'SCHEDULED').map(ex => (
+                  <option key={ex.id} value={ex.id}>{ex.title} ({ex.totalQuestions} questions existantes)</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex gap-2" style={{ marginTop: 16 }}>
+              <button className="btn btn-primary" onClick={exportToExam} disabled={importing || !selectedExamIdForExport}>
+                {importing ? 'Exportation...' : 'Exporter'}
+              </button>
+              <button className="btn btn-ghost" onClick={() => setShowExportToExamModal(false)}>Annuler</button>
+            </div>
           </div>
         </div>
       )}

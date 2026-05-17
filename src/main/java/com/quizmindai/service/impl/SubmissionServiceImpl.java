@@ -3,6 +3,7 @@ package com.quizmindai.service.impl;
 import com.quizmindai.dto.SubmissionDto;
 import com.quizmindai.dto.StudentAnswerDto;
 import com.quizmindai.entity.*;
+import com.quizmindai.exception.ResourceNotFoundException;
 import com.quizmindai.repository.*;
 import com.quizmindai.service.SubmissionService;
 import org.springframework.stereotype.Service;
@@ -18,13 +19,24 @@ public class SubmissionServiceImpl implements SubmissionService {
 
     private final SubmissionRepository submissionRepository;
     private final QuizRepository quizRepository;
+    private final ExamRepository examRepository;
+    private final QuestionRepository questionRepository;
+    private final AnswerRepository answerRepository;
     private final UserRepository userRepository;
     private final StudentAnswerRepository studentAnswerRepository;
 
-    public SubmissionServiceImpl(SubmissionRepository submissionRepository, QuizRepository quizRepository,
-                                 UserRepository userRepository, StudentAnswerRepository studentAnswerRepository) {
+    public SubmissionServiceImpl(SubmissionRepository submissionRepository,
+                                 QuizRepository quizRepository,
+                                 ExamRepository examRepository,
+                                 QuestionRepository questionRepository,
+                                 AnswerRepository answerRepository,
+                                 UserRepository userRepository,
+                                 StudentAnswerRepository studentAnswerRepository) {
         this.submissionRepository = submissionRepository;
         this.quizRepository = quizRepository;
+        this.examRepository = examRepository;
+        this.questionRepository = questionRepository;
+        this.answerRepository = answerRepository;
         this.userRepository = userRepository;
         this.studentAnswerRepository = studentAnswerRepository;
     }
@@ -63,8 +75,14 @@ public class SubmissionServiceImpl implements SubmissionService {
         Submission submission = submissionRepository.findById(submissionId)
                 .orElseThrow(() -> new RuntimeException("Submission not found"));
 
-        Question question = null; // TODO: Load question from repository
-        Answer selectedAnswer = null; // TODO: Load answer from repository
+        Question question = questionRepository.findById(studentAnswerDto.getQuestionId())
+                .orElseThrow(() -> new RuntimeException("Question not found"));
+        
+        Answer selectedAnswer = null;
+        if (studentAnswerDto.getSelectedAnswerId() != null) {
+            selectedAnswer = answerRepository.findById(studentAnswerDto.getSelectedAnswerId())
+                    .orElse(null);
+        }
 
         // Check if answer already exists for this question
         Optional<StudentAnswer> existingAnswer = studentAnswerRepository
@@ -84,7 +102,7 @@ public class SubmissionServiceImpl implements SubmissionService {
                     .build();
         }
 
-        StudentAnswer savedAnswer = studentAnswerRepository.save(studentAnswer);
+        studentAnswerRepository.save(studentAnswer);
         
         // Update submission with current answers
         Submission updatedSubmission = submissionRepository.findById(submissionId).get();
@@ -100,10 +118,10 @@ public class SubmissionServiceImpl implements SubmissionService {
         submission.setStatus(Submission.SubmissionStatus.SUBMITTED);
 
         // Calculate score
-        Submission gradedSubmission = submission;
         calculateScore(submission.getId());
         
-        return convertToDto(gradedSubmission);
+        Submission updatedSubmission = submissionRepository.findById(submissionId).get();
+        return convertToDto(updatedSubmission);
     }
 
     @Override
@@ -162,36 +180,111 @@ public class SubmissionServiceImpl implements SubmissionService {
         List<StudentAnswer> answers = studentAnswerRepository.findBySubmission(submission);
         
         int totalScore = 0;
-        int correctAnswers = 0;
+        int maxScore = 0;
 
         for (StudentAnswer answer : answers) {
-            boolean isCorrect = false;
-            int questionPoints = answer.getQuestion().getPoints();
+            Question question = answer.getQuestion();
+            int questionPoints = question.getPoints();
+            maxScore += questionPoints;
 
-            // TODO: Implement proper grading logic based on question type
-            if (answer.getSelectedAnswer() != null && answer.getSelectedAnswer().getIsCorrect()) {
-                isCorrect = true;
-                totalScore += questionPoints;
-                correctAnswers++;
+            boolean isCorrect = false;
+            
+            if (question.getQuestionType() == Question.QuestionType.MULTIPLE_CHOICE || 
+                question.getQuestionType() == Question.QuestionType.TRUE_FALSE) {
+                if (answer.getSelectedAnswer() != null && Boolean.TRUE.equals(answer.getSelectedAnswer().getIsCorrect())) {
+                    isCorrect = true;
+                }
+            } else if (question.getQuestionType() == Question.QuestionType.SHORT_ANSWER) {
+                String studentText = answer.getTextAnswer() != null ? answer.getTextAnswer().trim().toLowerCase() : "";
+                // Check against correct answers
+                isCorrect = question.getAnswers().stream()
+                        .filter(a -> Boolean.TRUE.equals(a.getIsCorrect()))
+                        .anyMatch(a -> a.getAnswerText().trim().toLowerCase().equals(studentText));
             }
+            // ESSAY questions need manual grading, so isCorrect remains false by default
 
             answer.setIsCorrect(isCorrect);
             answer.setScore(isCorrect ? questionPoints : 0);
+            if (isCorrect) totalScore += questionPoints;
+            
             studentAnswerRepository.save(answer);
         }
 
         submission.setTotalScore(totalScore);
-        submission.setPercentageScore(submission.getMaxScore() > 0 ? 
-                (double) totalScore / submission.getMaxScore() * 100 : 0.0);
+        submission.setMaxScore(maxScore);
+        submission.setPercentageScore(maxScore > 0 ? (double) totalScore / maxScore * 100 : 0.0);
+        submission.setStatus(Submission.SubmissionStatus.SUBMITTED);
+        submission.setSubmittedAt(java.time.LocalDateTime.now());
 
         Submission updatedSubmission = submissionRepository.save(submission);
         return convertToDto(updatedSubmission);
+    }
+
+    @Override
+    public SubmissionDto submitFullQuiz(com.quizmindai.dto.SubmissionRequest request, Long studentId) {
+        User student = userRepository.findById(studentId)
+                .orElseThrow(() -> new RuntimeException("Student not found"));
+
+        Quiz quiz = null;
+        Exam exam = null;
+
+        if (request.getQuizId() != null) {
+            quiz = quizRepository.findById(request.getQuizId())
+                    .orElseThrow(() -> new RuntimeException("Quiz not found"));
+        } else if (request.getExamId() != null) {
+            exam = examRepository.findById(request.getExamId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Exam", "id", request.getExamId().toString()));
+        } else {
+            throw new RuntimeException("Ni Quiz ID ni Exam ID fournis");
+        }
+
+        Submission submission = Submission.builder()
+                .student(student)
+                .quiz(quiz)
+                .exam(exam)
+                .status(Submission.SubmissionStatus.SUBMITTED)
+                .startedAt(java.time.LocalDateTime.now().minusMinutes(5)) // Mock start time
+                .submittedAt(java.time.LocalDateTime.now())
+                .build();
+
+        Submission savedSubmission = submissionRepository.save(submission);
+
+        for (com.quizmindai.dto.StudentAnswerDto answerDto : request.getAnswers()) {
+            Question question = questionRepository.findById(answerDto.getQuestionId())
+                    .orElseThrow(() -> new RuntimeException("Question not found: " + answerDto.getQuestionId()));
+            
+            Answer selectedAnswer = null;
+            if (answerDto.getSelectedAnswerId() != null) {
+                selectedAnswer = answerRepository.findById(answerDto.getSelectedAnswerId())
+                        .orElse(null);
+            }
+
+            StudentAnswer studentAnswer = StudentAnswer.builder()
+                    .submission(savedSubmission)
+                    .question(question)
+                    .selectedAnswer(selectedAnswer)
+                    .textAnswer(answerDto.getTextAnswer())
+                    .answeredAt(java.time.LocalDateTime.now())
+                    .build();
+            
+            studentAnswerRepository.save(studentAnswer);
+            savedSubmission.getStudentAnswers().add(studentAnswer);
+        }
+
+        return calculateScore(savedSubmission.getId());
     }
 
     private SubmissionDto convertToDto(Submission submission) {
         List<StudentAnswerDto> studentAnswerDtos = submission.getStudentAnswers().stream()
                 .map(this::convertStudentAnswerToDto)
                 .collect(Collectors.toList());
+
+        Quiz quiz = submission.getQuiz();
+        Exam exam = submission.getExam();
+        
+        int totalQuestions = 0;
+        if (quiz != null) totalQuestions = quiz.getQuestions().size();
+        else if (exam != null) totalQuestions = exam.getQuestions().size();
 
         return SubmissionDto.builder()
                 .id(submission.getId())
@@ -200,15 +293,18 @@ public class SubmissionServiceImpl implements SubmissionService {
                 .totalScore(submission.getTotalScore())
                 .maxScore(submission.getMaxScore())
                 .percentageScore(submission.getPercentageScore())
+                .feedbackIA(submission.getFeedbackIA())
                 .status(submission.getStatus())
                 .studentId(submission.getStudent().getId())
                 .studentFirstName(submission.getStudent().getFirstName())
                 .studentLastName(submission.getStudent().getLastName())
-                .quizId(submission.getQuiz().getId())
-                .quizTitle(submission.getQuiz().getTitle())
+                .quizId(quiz != null ? quiz.getId() : null)
+                .quizTitle(quiz != null ? quiz.getTitle() : null)
+                .examId(exam != null ? exam.getId() : null)
+                .examTitle(exam != null ? exam.getTitle() : null)
                 .studentAnswers(studentAnswerDtos)
                 .answeredQuestions(studentAnswerDtos.size())
-                .totalQuestions(submission.getQuiz().getQuestions().size())
+                .totalQuestions(totalQuestions)
                 .build();
     }
 

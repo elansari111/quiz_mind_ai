@@ -41,12 +41,12 @@ public class Question {
 
     /** Lié à un Quiz (nullable si lié à un Exam) */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "quiz_id")
+    @JoinColumn(name = "quiz_id", nullable = true)
     private Quiz quiz;
 
     /** Lié à un Exam (nullable si lié à un Quiz) */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "exam_id")
+    @JoinColumn(name = "exam_id", nullable = true)
     private Exam exam;
 
     /** Choix de réponses (pour QCM et Vrai/Faux) */

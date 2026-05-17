@@ -4,12 +4,17 @@ import com.quizmindai.dto.ExamRequest;
 import com.quizmindai.dto.ExamResponse;
 import com.quizmindai.dto.ImportAiQuestionsRequest;
 import com.quizmindai.dto.QuestionDto;
+import com.quizmindai.entity.Answer;
 import com.quizmindai.entity.Exam;
 import com.quizmindai.entity.Exam.ExamStatus;
+import com.quizmindai.entity.Question;
+import com.quizmindai.entity.Quiz;
 import com.quizmindai.entity.User;
 import com.quizmindai.exception.ResourceNotFoundException;
 import com.quizmindai.exception.UnauthorizedAccessException;
+import com.quizmindai.exception.QuizMindAiException;
 import com.quizmindai.repository.ExamRepository;
+import com.quizmindai.repository.QuizRepository;
 import com.quizmindai.repository.UserRepository;
 import com.quizmindai.service.AiQuestionImporter;
 import com.quizmindai.service.ExamService;
@@ -27,17 +32,20 @@ import java.util.stream.Collectors;
 public class ExamServiceImpl implements ExamService {
 
     private final ExamRepository examRepository;
+    private final QuizRepository quizRepository;
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
     private final AiQuestionImporter aiQuestionImporter;
     private final QuestionMapper questionMapper;
 
     public ExamServiceImpl(ExamRepository examRepository,
+                           QuizRepository quizRepository,
                            UserRepository userRepository,
                            SimpMessagingTemplate messagingTemplate,
                            AiQuestionImporter aiQuestionImporter,
                            QuestionMapper questionMapper) {
         this.examRepository = examRepository;
+        this.quizRepository = quizRepository;
         this.userRepository = userRepository;
         this.messagingTemplate = messagingTemplate;
         this.aiQuestionImporter = aiQuestionImporter;
@@ -150,6 +158,58 @@ public class ExamServiceImpl implements ExamService {
     }
 
     @Override
+    public ExamResponse importQuestionsFromQuiz(Long examId, Long quizId, String professorEmail) {
+        Exam exam = findExam(examId);
+        checkOwnership(exam, professorEmail);
+
+        if (exam.getStatut() == ExamStatus.FINISHED || exam.getStatut() == ExamStatus.CANCELLED) {
+            throw new QuizMindAiException("Impossible d'ajouter des questions à un examen terminé ou annulé");
+        }
+
+        if (quizId == null) {
+            throw new ResourceNotFoundException("Quiz", "id", "null");
+        }
+
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new ResourceNotFoundException("Quiz", "id", quizId.toString()));
+
+        // Vérifier aussi que le prof est l'auteur du quiz (sécurité)
+        if (!quiz.getCreatedBy().getEmail().equals(professorEmail)) {
+            throw new UnauthorizedAccessException("Vous n'êtes pas l'auteur du quiz source");
+        }
+
+        int startIndex = exam.getQuestions().size();
+        List<Question> quizQuestions = quiz.getQuestions();
+        
+        for (int i = 0; i < quizQuestions.size(); i++) {
+            Question original = quizQuestions.get(i);
+            Question clone = new Question();
+            clone.setQuestionText(original.getQuestionText());
+            clone.setQuestionType(original.getQuestionType());
+            clone.setPoints(original.getPoints() != null ? original.getPoints() : 1);
+            clone.setOrderIndex(startIndex + i);
+            clone.setExplicationIA(original.getExplicationIA());
+            clone.setExam(exam);
+
+            // Copier les réponses
+            if (original.getAnswers() != null) {
+                for (Answer originalAnswer : original.getAnswers()) {
+                    Answer cloneAnswer = new Answer();
+                    cloneAnswer.setAnswerText(originalAnswer.getAnswerText());
+                    cloneAnswer.setIsCorrect(originalAnswer.getIsCorrect());
+                    cloneAnswer.setOrderIndex(originalAnswer.getOrderIndex());
+                    cloneAnswer.setQuestion(clone);
+                    clone.getAnswers().add(cloneAnswer);
+                }
+            }
+            exam.getQuestions().add(clone);
+        }
+
+        Exam saved = examRepository.saveAndFlush(exam);
+        return toResponse(saved);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<QuestionDto> getExamQuestions(Long examId, boolean revealCorrectAnswers) {
         Exam exam = findExam(examId);
@@ -169,17 +229,23 @@ public class ExamServiceImpl implements ExamService {
     // ─── Helpers ─────────────────────────────────────────────────
 
     private Exam findExam(Long id) {
+        if (id == null) {
+            throw new ResourceNotFoundException("Exam", "id", "null");
+        }
         return examRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Exam", "id", id.toString()));
     }
 
     private User findUser(String email) {
+        if (email == null) {
+            throw new ResourceNotFoundException("User", "email", "null");
+        }
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
     }
 
     private void checkOwnership(Exam exam, String email) {
-        if (!exam.getCreatedBy().getEmail().equals(email)) {
+        if (exam.getCreatedBy() == null || !exam.getCreatedBy().getEmail().equals(email)) {
             throw new UnauthorizedAccessException("Vous n'êtes pas l'auteur de cet examen");
         }
     }
@@ -193,11 +259,12 @@ public class ExamServiceImpl implements ExamService {
                 .dateFin(exam.getDateFin())
                 .durationMinutes(exam.getDurationMinutes())
                 .statut(exam.getStatut())
-                .createdById(exam.getCreatedBy().getId())
-                .createdByName(exam.getCreatedBy().getFirstName() + " " + exam.getCreatedBy().getLastName())
+                .createdById(exam.getCreatedBy() != null ? exam.getCreatedBy().getId() : null)
+                .createdByName(exam.getCreatedBy() != null ? 
+                    exam.getCreatedBy().getFirstName() + " " + exam.getCreatedBy().getLastName() : "Inconnu")
                 .createdAt(exam.getCreatedAt())
-                .totalQuestions(exam.getQuestions().size())
-                .totalSubmissions(exam.getSubmissions().size())
+                .totalQuestions(exam.getQuestions() != null ? exam.getQuestions().size() : 0)
+                .totalSubmissions(exam.getSubmissions() != null ? exam.getSubmissions().size() : 0)
                 .build();
     }
 }

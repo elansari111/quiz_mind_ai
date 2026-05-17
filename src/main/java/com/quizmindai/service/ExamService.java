@@ -34,5 +34,7 @@ public interface ExamService {
 
     ExamResponse importAiQuestions(Long examId, ImportAiQuestionsRequest request, String professorEmail);
 
+    ExamResponse importQuestionsFromQuiz(Long examId, Long quizId, String professorEmail);
+
     List<QuestionDto> getExamQuestions(Long examId, boolean revealCorrectAnswers);
 }

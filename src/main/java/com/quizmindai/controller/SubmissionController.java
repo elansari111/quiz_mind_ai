@@ -34,6 +34,16 @@ public class SubmissionController {
         this.submissionService = submissionService;
     }
 
+    @PostMapping
+    @PreAuthorize("hasRole('ETUDIANT') or hasRole('PROF')")
+    public ResponseEntity<SubmissionDto> submitFullQuiz(
+            @Valid @RequestBody com.quizmindai.dto.SubmissionRequest request,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        Long userId = ((User) currentUser).getId();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(submissionService.submitFullQuiz(request, userId));
+    }
+
     @PostMapping("/start/{quizId}")
     @PreAuthorize("hasRole('ETUDIANT') or hasRole('PROF')")
     public ResponseEntity<SubmissionDto> startQuiz(

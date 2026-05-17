@@ -11,6 +11,7 @@ export default function ExamPage() {
   const { id } = useParams()
   const { user } = useAuth()
   const navigate = useNavigate()
+  const isQuiz = window.location.pathname.startsWith('/quiz')
 
   const [exam, setExam]         = useState(null)
   const [questions, setQuestions] = useState([])
@@ -25,23 +26,30 @@ export default function ExamPage() {
   const timerRef    = useRef(null)
 
   useEffect(() => {
-    loadExam()
-    connectWebSocket()
+    loadData()
+    if (!isQuiz) connectWebSocket()
     return () => {
       stompRef.current?.deactivate()
       clearInterval(timerRef.current)
     }
   }, [id])
 
-  const loadExam = async () => {
+  const loadData = async () => {
     try {
-      const res = await api.get(`/exams/${id}`)
-      setExam(res.data)
-      setTimeLeft(res.data.durationMinutes * 60)
-      // Charger les questions
-      const qRes = await api.get(`/exams/${id}/questions`).catch(() => ({ data: [] }))
-      setQuestions(qRes.data)
-    } catch { toast.error('Examen introuvable') }
+      if (isQuiz) {
+        const res = await api.get(`/quizzes/${id}`)
+        setExam(res.data)
+        setQuestions(res.data.questions ?? [])
+        setTimeLeft(res.data.durationMinutes * 60)
+      } else {
+        const res = await api.get(`/exams/${id}`)
+        setExam(res.data)
+        setTimeLeft(res.data.durationMinutes * 60)
+        // Charger les questions
+        const qRes = await api.get(`/exams/${id}/questions`).catch(() => ({ data: [] }))
+        setQuestions(qRes.data)
+      }
+    } catch { toast.error(isQuiz ? 'Quiz introuvable' : 'Examen introuvable') }
     finally { setLoading(false) }
   }
 
@@ -92,20 +100,28 @@ export default function ExamPage() {
 
     try {
       const submissionData = {
-        examId: parseInt(id),
         answers: Object.entries(answers).map(([qId, aId]) => ({
           questionId: parseInt(qId),
-          answerId: parseInt(aId)
+          selectedAnswerId: (typeof aId === 'number' || (typeof aId === 'string' && !isNaN(aId))) ? parseInt(aId) : null,
+          textAnswer: (typeof aId === 'string' && isNaN(aId)) ? aId : null
         }))
       }
+      if (isQuiz) {
+        submissionData.quizId = parseInt(id)
+      } else {
+        submissionData.examId = parseInt(id)
+      }
+
       const res = await api.post('/submissions', submissionData)
       setResult(res.data)
 
-      // Notifier le serveur via WS
-      stompRef.current?.publish({
-        destination: `/app/exam/${id}/submit`,
-        body: JSON.stringify({ studentName: `${user?.firstName} ${user?.lastName}` })
-      })
+      if (!isQuiz) {
+        // Notifier le serveur via WS
+        stompRef.current?.publish({
+          destination: `/app/exam/${id}/submit`,
+          body: JSON.stringify({ studentName: `${user?.firstName} ${user?.lastName}` })
+        })
+      }
     } catch (err) {
       toast.error('Erreur lors de la soumission')
       setSubmitted(false)
@@ -128,7 +144,7 @@ export default function ExamPage() {
     <div className="loading-screen">
       <div className="card text-center">
         <AlertTriangle size={48} color="var(--danger)" style={{ margin: 'auto' }} />
-        <p style={{ marginTop: 16 }}>Examen introuvable ou non actif.</p>
+        <p style={{ marginTop: 16 }}>{isQuiz ? 'Quiz' : 'Examen'} introuvable ou non actif.</p>
         <button className="btn btn-ghost" style={{ marginTop: 16 }} onClick={() => navigate('/dashboard-etudiant')}>
           Retour
         </button>
@@ -147,7 +163,7 @@ export default function ExamPage() {
           {(result.percentageScore || 0) >= 50 ? 'Félicitations !' : 'Dommage...'}
         </h1>
         <p className="text-muted" style={{ marginBottom: 28 }}>
-          Examen terminé — {exam.title}
+          {isQuiz ? 'Quiz' : 'Examen'} terminé — {exam.title}
         </p>
         <div style={{
           background: 'var(--bg)', borderRadius: 12, padding: 24, marginBottom: 24,
@@ -219,7 +235,7 @@ export default function ExamPage() {
       <div style={{ maxWidth: 760, margin: '0 auto' }}>
         {questions.length === 0 ? (
           <div className="card text-center" style={{ padding: 60 }}>
-            <p className="text-muted">Cet examen n'a pas encore de questions configurées.</p>
+            <p className="text-muted">Cet {isQuiz ? 'quiz' : 'examen'} n'a pas encore de questions configurées.</p>
           </div>
         ) : questions.map((q, idx) => (
           <div key={q.id} className="question-card">
@@ -263,7 +279,7 @@ export default function ExamPage() {
             <button id="btn-submit-final" className="btn btn-primary"
               onClick={handleSubmit} disabled={submitted}
               style={{ padding: '14px 48px', fontSize: 16 }}>
-              <Send size={18} /> Soumettre l'examen
+              <Send size={18} /> Soumettre l'{isQuiz ? 'quiz' : 'examen'}
             </button>
           </div>
         )}

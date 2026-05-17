@@ -123,4 +123,13 @@ public class ExamController {
             @AuthenticationPrincipal UserDetails currentUser) {
         return ResponseEntity.ok(examService.importAiQuestions(id, request, currentUser.getUsername()));
     }
+
+    @PostMapping("/{id}/questions/import-quiz/{quizId}")
+    @PreAuthorize("hasRole('PROF')")
+    public ResponseEntity<ExamResponse> importQuestionsFromQuiz(
+            @PathVariable Long id,
+            @PathVariable Long quizId,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        return ResponseEntity.ok(examService.importQuestionsFromQuiz(id, quizId, currentUser.getUsername()));
+    }
 }

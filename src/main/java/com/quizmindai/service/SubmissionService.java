@@ -2,6 +2,7 @@ package com.quizmindai.service;
 
 import com.quizmindai.dto.SubmissionDto;
 import com.quizmindai.dto.StudentAnswerDto;
+import com.quizmindai.dto.SubmissionRequest;
 import com.quizmindai.entity.Submission;
 
 import java.util.List;
@@ -26,4 +27,6 @@ public interface SubmissionService {
     SubmissionDto gradeSubmission(Long submissionId);
     
     SubmissionDto calculateScore(Long submissionId);
+
+    SubmissionDto submitFullQuiz(SubmissionRequest request, Long studentId);
 }

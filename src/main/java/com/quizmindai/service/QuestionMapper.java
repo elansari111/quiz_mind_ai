@@ -24,6 +24,7 @@ public class QuestionMapper {
                 .points(question.getPoints())
                 .orderIndex(question.getOrderIndex())
                 .quizId(question.getQuiz() != null ? question.getQuiz().getId() : null)
+                .examId(question.getExam() != null ? question.getExam().getId() : null)
                 .answers(answers)
                 .correctAnswerCount((int) question.getAnswers().stream()
                         .filter(a -> Boolean.TRUE.equals(a.getIsCorrect()))

@@ -44,6 +44,7 @@ public class DemoAccountInitializer implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         widenRolesNameColumn();
+        fixQuestionsTableSchema();
 
         Role profRole = ensureRole(RoleName.ROLE_PROF);
         Role etudiantRole = ensureRole(RoleName.ROLE_ETUDIANT);
@@ -59,6 +60,22 @@ public class DemoAccountInitializer implements CommandLineRunner {
             jdbcTemplate.execute("ALTER TABLE roles MODIFY COLUMN name VARCHAR(50) NOT NULL");
         } catch (Exception e) {
             log.debug("ALTER roles.name ignoré (déjà OK) : {}", e.getMessage());
+        }
+    }
+
+    private void fixQuestionsTableSchema() {
+        try {
+            // Table questions
+            jdbcTemplate.execute("ALTER TABLE questions MODIFY COLUMN quiz_id BIGINT NULL");
+            jdbcTemplate.execute("ALTER TABLE questions MODIFY COLUMN exam_id BIGINT NULL");
+            
+            // Table submissions
+            jdbcTemplate.execute("ALTER TABLE submissions MODIFY COLUMN quiz_id BIGINT NULL");
+            jdbcTemplate.execute("ALTER TABLE submissions MODIFY COLUMN exam_id BIGINT NULL");
+            
+            log.info("Colonnes quiz_id et exam_id des tables questions et submissions passées en NULLABLE.");
+        } catch (Exception e) {
+            log.debug("ALTER tables ignoré (déjà OK) : {}", e.getMessage());
         }
     }
 
