@@ -15,6 +15,7 @@ public class TentativeQuestionsDTO {
     private LocalDateTime dateDebut;
     private Integer dureeMinutes;
     private LocalDateTime deadline;
+    private Long timeLeftSeconds;
     private List<QuestionDTO> questions = new ArrayList<>();
 
     public TentativeQuestionsDTO() {}
@@ -33,6 +34,8 @@ public class TentativeQuestionsDTO {
     public void setDureeMinutes(Integer dureeMinutes) { this.dureeMinutes = dureeMinutes; }
     public LocalDateTime getDeadline() { return deadline; }
     public void setDeadline(LocalDateTime deadline) { this.deadline = deadline; }
+    public Long getTimeLeftSeconds() { return timeLeftSeconds; }
+    public void setTimeLeftSeconds(Long timeLeftSeconds) { this.timeLeftSeconds = timeLeftSeconds; }
     public List<QuestionDTO> getQuestions() { return questions; }
     public void setQuestions(List<QuestionDTO> questions) { this.questions = questions; }
 }

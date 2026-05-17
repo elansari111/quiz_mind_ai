@@ -114,16 +114,29 @@ export default function QuizPlayer() {
         const stored = localStorage.getItem(answersKey(tentativeId))
         if (stored) setAnswers(JSON.parse(stored))
 
-        const deadline = new Date(data.deadline).getTime()
+        // Get robust remaining seconds calculated on the server
+        let currentLeft = data.timeLeftSeconds !== undefined && data.timeLeftSeconds !== null 
+          ? data.timeLeftSeconds 
+          : 0;
+
+        // Fallback parser if server-side timeLeftSeconds is missing
+        if (data.timeLeftSeconds === undefined || data.timeLeftSeconds === null) {
+          const parsedDeadline = Array.isArray(data.deadline)
+            ? new Date(data.deadline[0], data.deadline[1] - 1, data.deadline[2], data.deadline[3] || 0, data.deadline[4] || 0, data.deadline[5] || 0).getTime()
+            : new Date(data.deadline).getTime();
+          currentLeft = isNaN(parsedDeadline) ? 0 : Math.max(0, Math.floor((parsedDeadline - Date.now()) / 1000));
+        }
+
+        setTimeLeft(currentLeft)
+
         const tick = () => {
-          const left = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
-          setTimeLeft(left)
-          if (left <= 0) {
+          currentLeft = Math.max(0, currentLeft - 1)
+          setTimeLeft(currentLeft)
+          if (currentLeft <= 0) {
             clearInterval(timerRef.current)
             submitRef.current?.(true)
           }
         }
-        tick()
         timerRef.current = setInterval(tick, 1000)
       } catch {
         toast.error('Impossible de charger le quiz')
