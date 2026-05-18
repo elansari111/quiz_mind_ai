@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
 import { parseAiResponse } from '../utils/parseAiResponse'
 import toast from 'react-hot-toast'
-import { BookOpen, ClipboardList, Plus, Trash2, Play, Square, LogOut, Brain, Save, Eye, Users, BarChart3, Radio } from 'lucide-react'
+import { BookOpen, ClipboardList, Plus, Trash2, Play, Square, LogOut, Brain, Save, Eye, Users, BarChart3, Radio, Activity } from 'lucide-react'
 import { getExamAttempts } from '../api/examApi'
 import QuestionsPreview from '../components/QuestionsPreview'
 import ExamLiveMonitor from '../components/ExamLiveMonitor'
@@ -459,12 +459,12 @@ export default function DashboardProf() {
         {tab !== 'live' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16, marginBottom: 28 }}>
           {[
-            { icon: '📝', label: 'Quiz créés', value: quizzes.length, color: 'rgba(108,99,255,0.15)' },
-            { icon: '📋', label: 'Examens', value: exams.length, color: 'rgba(0,212,170,0.15)' },
-            { icon: '✅', label: 'Actifs', value: exams.filter(e => e.statut==='ACTIVE' || e.statut==='LOBBY').length, color: 'rgba(255,184,48,0.15)' },
+            { icon: <BookOpen size={20} style={{ color: 'var(--primary)' }} />, label: 'Quiz créés', value: quizzes.length, color: 'rgba(108,99,255,0.15)' },
+            { icon: <ClipboardList size={20} style={{ color: 'var(--secondary)' }} />, label: 'Examens', value: exams.length, color: 'rgba(0,212,170,0.15)' },
+            { icon: <Activity size={20} style={{ color: 'var(--warning)' }} />, label: 'Actifs', value: exams.filter(e => e.statut==='ACTIVE' || e.statut==='LOBBY').length, color: 'rgba(255,184,48,0.15)' },
           ].map(s => (
             <div key={s.label} className="stat-card">
-              <div className="stat-icon" style={{ background: s.color }}>{s.icon}</div>
+              <div className="stat-icon" style={{ background: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{s.icon}</div>
               <div><div className="stat-value">{s.value}</div><div className="stat-label">{s.label}</div></div>
             </div>
           ))}

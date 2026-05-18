@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import toast from 'react-hot-toast'
-import { BookOpen, ChevronDown, ChevronRight, LogOut, Plus, Users, X } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronRight, LogOut, Plus, Users, X, PlayCircle, Zap, Award } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { getTeacherQuizBoard, getTentativeDetail, getQuizLeaderboard, getQuizStatistics, createEvalQuiz } from '../api/teacherApi'
 import LeaderboardTable from '../components/LeaderboardTable'
@@ -377,7 +377,7 @@ function QuizBoardPanel({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="card-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20 }}>
               <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(108, 99, 255, 0.05), rgba(108, 99, 255, 0.15))', border: '1px solid rgba(108, 99, 255, 0.25)', backdropFilter: 'blur(10px)', transition: 'all 0.3s ease' }}>
-                <div className="stat-icon" style={{ background: 'rgba(108, 99, 255, 0.15)', color: 'var(--primary)' }}>📚</div>
+                <div className="stat-icon" style={{ background: 'rgba(108, 99, 255, 0.15)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><BookOpen size={20} /></div>
                 <div>
                   <div className="stat-value">{stats.totalQuizzes}</div>
                   <div className="stat-label">Quiz créés</div>
@@ -385,7 +385,7 @@ function QuizBoardPanel({
               </div>
               
               <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(0, 212, 170, 0.05), rgba(0, 212, 170, 0.15))', border: '1px solid rgba(0, 212, 170, 0.25)', backdropFilter: 'blur(10px)', transition: 'all 0.3s ease' }}>
-                <div className="stat-icon" style={{ background: 'rgba(0, 212, 170, 0.15)', color: 'var(--secondary)' }}>🟢</div>
+                <div className="stat-icon" style={{ background: 'rgba(0, 212, 170, 0.15)', color: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PlayCircle size={20} /></div>
                 <div>
                   <div className="stat-value">{stats.activeQuizzes}</div>
                   <div className="stat-label">Quiz actifs</div>
@@ -399,7 +399,7 @@ function QuizBoardPanel({
                 transition: 'all 0.5s ease',
                 boxShadow: stats.activeStudents > 0 ? '0 0 20px rgba(255, 184, 48, 0.15)' : 'none'
               }}>
-                <div className="stat-icon" style={{ background: stats.activeStudents > 0 ? 'rgba(255, 184, 48, 0.15)' : 'rgba(139, 147, 184, 0.15)', color: 'var(--warning)' }}>⚡</div>
+                <div className="stat-icon" style={{ background: stats.activeStudents > 0 ? 'rgba(255, 184, 48, 0.15)' : 'rgba(139, 147, 184, 0.15)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Zap size={20} /></div>
                 <div>
                   <div className="stat-value" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {stats.activeStudents}
@@ -410,7 +410,7 @@ function QuizBoardPanel({
               </div>
               
               <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(255, 77, 109, 0.05), rgba(255, 77, 109, 0.15))', border: '1px solid rgba(255, 77, 109, 0.25)', backdropFilter: 'blur(10px)', transition: 'all 0.3s ease' }}>
-                <div className="stat-icon" style={{ background: 'rgba(255, 77, 109, 0.15)', color: 'var(--danger)' }}>🎓</div>
+                <div className="stat-icon" style={{ background: 'rgba(255, 77, 109, 0.15)', color: 'var(--danger)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Award size={20} /></div>
                 <div>
                   <div className="stat-value">{stats.finishedStudents}</div>
                   <div className="stat-label">Tentatives terminées</div>
