@@ -27,7 +27,8 @@ function AppRoutes() {
       <Route path="/login"    element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      <Route path="/dashboard-prof" element={
+      <Route path="/dashboard-prof" element={<Navigate to="/dashboard-prof/live" replace />} />
+      <Route path="/dashboard-prof/:activeTab" element={
         <PrivateRoute role="ROLE_PROF"><DashboardProf /></PrivateRoute>
       }/>
 
@@ -52,14 +53,14 @@ function AppRoutes() {
       }/>
 
       <Route path="/teacher-dashboard" element={
-        <Navigate to="/dashboard-prof" state={{ tab: 'live' }} replace />
+        <Navigate to="/dashboard-prof/live" replace />
       }/>
 
       {/* Redirection racine selon le rôle */}
       <Route path="/" element={
         user
           ? user.roles?.includes('ROLE_PROF')
-            ? <Navigate to="/dashboard-prof" replace />
+            ? <Navigate to="/dashboard-prof/live" replace />
             : <Navigate to="/student-dashboard" replace />
           : <Navigate to="/login" replace />
       }/>
