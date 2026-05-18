@@ -1,0 +1,77 @@
+spring:
+  application:
+    name: quiz_mind_ai
+
+  # ─── Database (MySQL) ───────────────────────────────────────────
+  datasource:
+    url: jdbc:mysql://localhost:3306/quizmindai?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: # ← Mets ton mot de passe MySQL ici
+
+  # ─── JPA / Hibernate ────────────────────────────────────────────
+  sql:
+    init:
+      mode: always
+      continue-on-error: true
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    defer-datasource-initialization: true
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  # ─── File Upload ────────────────────────────────────────────────
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+  # ─── Spring AI (OpenRouter) ─────────────────────────────────────
+  # Clé : https://openrouter.ai — modèles gratuits listés sur /models (suffixe :free)
+  # openrouter/free = routeur qui bascule entre modèles gratuits (évite le rate-limit d'un seul fournisseur)
+  ai:
+    openai:
+      base-url: https://api.groq.com/openai/v1
+      api-key: ${OPENAI_API_KEY:}
+
+      chat:
+        options:
+          model: llama-3.3-70b-versatile
+          temperature: 0.7
+          max-tokens: 1800
+
+  # ─── Thymeleaf (si utilisé) ─────────────────────────────────────
+  thymeleaf:
+    cache: false
+    mode: HTML
+
+# ─── Server ───────────────────────────────────────────────────────
+server:
+  port: 8081
+
+# ─── JWT ──────────────────────────────────────────────────────────
+application:
+  security:
+    jwt:
+      secret-key: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+      expiration: 86400000 # 24h
+      refresh-token:
+        expiration: 604800000 # 7 jours
+
+# ─── File Storage ─────────────────────────────────────────────────
+file:
+  upload-dir: ./uploads/pdf
+
+# ─── Logging ──────────────────────────────────────────────────────
+logging:
+  level:
+    com.quizmindai: DEBUG
+    org.springframework.security: INFO
+    org.springframework.web: INFO
+    org.hibernate.SQL: DEBUG

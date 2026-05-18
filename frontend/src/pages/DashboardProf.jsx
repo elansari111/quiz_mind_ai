@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
+import TeacherDashboard from './TeacherDashboard'
 import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
 import { parseAiResponse } from '../utils/parseAiResponse'
 import toast from 'react-hot-toast'
-import { BookOpen, ClipboardList, Plus, Trash2, Play, Square, LogOut, Brain, Save, Eye } from 'lucide-react'
+import { BookOpen, ClipboardList, Plus, Trash2, Play, Square, LogOut, Brain, Save, Eye, Users, BarChart3, Radio } from 'lucide-react'
+import { getExamAttempts } from '../api/examApi'
 import QuestionsPreview from '../components/QuestionsPreview'
+import ExamLiveMonitor from '../components/ExamLiveMonitor'
 
 const AI_RESULT_STORAGE_KEY = 'quizmind_ai_last_generation'
 
 export default function DashboardProf() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const [tab, setTab]         = useState('quizzes')
+  const location = useLocation()
+  const initialTab = location.state?.tab === 'live' ? 'live' : 'live'
+  const [tab, setTab]         = useState(initialTab)
   const [quizzes, setQuizzes] = useState([])
   const [exams, setExams]     = useState([])
   const [loading, setLoading] = useState(true)
@@ -28,7 +33,7 @@ export default function DashboardProf() {
   // Modal génération IA
   const [showAIModal, setShowAIModal]   = useState(false)
   const [aiTarget, setAiTarget]         = useState(null)  // { type: 'quiz'|'exam', id }
-  const [aiConfig, setAiConfig]         = useState({ text: '', nbQuestions: 5, type: 'QCM', difficulty: 'medium' })
+  const [aiConfig, setAiConfig]         = useState({ text: '', nbQuestions: 3, type: 'QCM', difficulty: 'medium' })
   const [aiResult, setAiResult]         = useState(null)
   const [aiLoading, setAiLoading]       = useState(false)
   const [pdfFile, setPdfFile]           = useState(null)
@@ -40,6 +45,9 @@ export default function DashboardProf() {
   const [importExamTitle, setImportExamTitle] = useState('')
   const [showImportExamModal, setShowImportExamModal] = useState(false)
   const [viewDetail, setViewDetail] = useState(null)
+  const [liveExam, setLiveExam] = useState(null)
+  const [resultsModal, setResultsModal] = useState(null)
+  const [resultsLoading, setResultsLoading] = useState(false)
 
   // Modals pour associations Quiz <-> Exam
   const [showImportFromQuizModal, setShowImportFromQuizModal] = useState(false)
@@ -51,6 +59,10 @@ export default function DashboardProf() {
   const [selectedExamIdForExport, setSelectedExamIdForExport] = useState('')
 
   useEffect(() => { loadData() }, [])
+
+  useEffect(() => {
+    if (location.state?.tab) setTab(location.state.tab)
+  }, [location.state?.tab])
 
   useEffect(() => {
     if (aiTarget?.type === 'quiz' && aiTarget.id) {
@@ -67,6 +79,34 @@ export default function DashboardProf() {
       if (saved && !aiResult) setAiResult(JSON.parse(saved))
     } catch { /* ignore */ }
   }, [])
+
+  const openQuizResults = async (quiz) => {
+    setResultsLoading(true)
+    setResultsModal({ type: 'quiz', title: quiz.title, items: [] })
+    try {
+      const { data } = await api.get(`/submissions/quiz/${quiz.id}`)
+      setResultsModal({ type: 'quiz', title: quiz.title, items: data })
+    } catch {
+      toast.error('Impossible de charger les résultats du quiz')
+      setResultsModal(null)
+    } finally {
+      setResultsLoading(false)
+    }
+  }
+
+  const openExamResults = async (exam) => {
+    setResultsLoading(true)
+    setResultsModal({ type: 'exam', title: exam.title, items: [] })
+    try {
+      const data = await getExamAttempts(exam.id)
+      setResultsModal({ type: 'exam', title: exam.title, items: data })
+    } catch {
+      toast.error('Impossible de charger les résultats de l\'examen')
+      setResultsModal(null)
+    } finally {
+      setResultsLoading(false)
+    }
+  }
 
   const loadData = async () => {
     setLoading(true)
@@ -109,9 +149,30 @@ export default function DashboardProf() {
     loadData()
   }
 
+  const deleteExam = async id => {
+    if (!confirm('Supprimer cet examen ?')) return
+    try {
+      await api.delete(`/exams/${id}`)
+      toast.success('Examen supprimé')
+      loadData()
+    } catch {
+      toast.error('Erreur lors de la suppression de l\'examen')
+    }
+  }
+
+  const openLobby = async id => {
+    try {
+      await api.post(`/exams/${id}/open-lobby`)
+      toast.success('Salle d\'attente ouverte aux étudiants !')
+      loadData()
+    } catch {
+      toast.error('Erreur lors de l\'ouverture de la salle d\'attente')
+    }
+  }
+
   const startExam = async id => {
     await api.post(`/exams/${id}/start`)
-    toast.success('Examen démarré en temps réel !')
+    toast.success('L\'examen est maintenant officiellement lancé ! 🚀')
     loadData()
   }
 
@@ -333,8 +394,9 @@ export default function DashboardProf() {
   }
 
   const statusBadge = s => {
-    const map = { DRAFT:'badge-yellow', SCHEDULED:'badge-purple', ACTIVE:'badge-green', FINISHED:'badge-red', CANCELLED:'badge-red' }
-    return <span className={`badge ${map[s]||'badge-yellow'}`}>{s}</span>
+    const map = { DRAFT:'badge-yellow', SCHEDULED:'badge-purple', LOBBY:'badge-blue', ACTIVE:'badge-green', FINISHED:'badge-red', CANCELLED:'badge-red' }
+    const labelMap = { DRAFT:'Brouillon', SCHEDULED:'Programmé', LOBBY:'Salle d\'attente', ACTIVE:'En cours', FINISHED:'Terminé', CANCELLED:'Annulé' }
+    return <span className={`badge ${map[s]||'badge-yellow'}`}>{labelMap[s]||s}</span>
   }
 
   return (
@@ -343,8 +405,11 @@ export default function DashboardProf() {
       <aside className="sidebar">
         <div className="sidebar-logo">🧠 QuizMind AI</div>
         <nav className="sidebar-nav">
+          <button className={`nav-item ${tab==='live'?'active':''}`} onClick={() => setTab('live')}>
+            <Radio size={18} /> Suivi live & résultats
+          </button>
           <button className={`nav-item ${tab==='quizzes'?'active':''}`} onClick={() => setTab('quizzes')}>
-            <BookOpen size={18} /> Quiz
+            <BookOpen size={18} /> Quiz classiques
           </button>
           <button className={`nav-item ${tab==='exams'?'active':''}`} onClick={() => setTab('exams')}>
             <ClipboardList size={18} /> Examens
@@ -366,9 +431,16 @@ export default function DashboardProf() {
         <div className="page-header">
           <div>
             <h1 className="page-title">
-              {tab === 'quizzes' ? 'Mes Quiz' : tab === 'exams' ? 'Mes Examens' : 'Générateur IA'}
+              {tab === 'live' ? 'Suivi en direct & classement'
+                : tab === 'quizzes' ? 'Mes Quiz'
+                : tab === 'exams' ? 'Mes Examens'
+                : 'Générateur IA'}
             </h1>
-            <p className="page-subtitle">Bienvenue, Prof. {user?.firstName} {user?.lastName}</p>
+            <p className="page-subtitle">
+              {tab === 'live'
+                ? 'Timer, scores, classement WebSocket — étudiants : /student-dashboard'
+                : `Bienvenue, Prof. ${user?.firstName} ${user?.lastName}`}
+            </p>
           </div>
           {tab === 'quizzes' && (
             <button id="btn-create-quiz" className="btn btn-primary" onClick={() => setShowQuizModal(true)}>
@@ -382,12 +454,14 @@ export default function DashboardProf() {
           )}
         </div>
 
-        {/* Stats */}
+        {tab === 'live' && <TeacherDashboard embedded />}
+
+        {tab !== 'live' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16, marginBottom: 28 }}>
           {[
             { icon: '📝', label: 'Quiz créés', value: quizzes.length, color: 'rgba(108,99,255,0.15)' },
             { icon: '📋', label: 'Examens', value: exams.length, color: 'rgba(0,212,170,0.15)' },
-            { icon: '✅', label: 'Actifs', value: exams.filter(e => e.statut==='ACTIVE').length, color: 'rgba(255,184,48,0.15)' },
+            { icon: '✅', label: 'Actifs', value: exams.filter(e => e.statut==='ACTIVE' || e.statut==='LOBBY').length, color: 'rgba(255,184,48,0.15)' },
           ].map(s => (
             <div key={s.label} className="stat-card">
               <div className="stat-icon" style={{ background: s.color }}>{s.icon}</div>
@@ -395,6 +469,7 @@ export default function DashboardProf() {
             </div>
           ))}
         </div>
+        )}
 
         {/* ── Tab: Quiz ── */}
         {tab === 'quizzes' && (
@@ -416,6 +491,10 @@ export default function DashboardProf() {
                           <td><span className={`badge ${q.isActive?'badge-green':'badge-red'}`}>{q.isActive?'Actif':'Inactif'}</span></td>
                           <td>
                             <div className="flex gap-2">
+                              <button className="btn btn-ghost btn-sm" title="Résultats étudiants"
+                                onClick={() => openQuizResults(q)}>
+                                <BarChart3 size={14} />
+                              </button>
                               <button className="btn btn-ghost btn-sm" title="Voir les questions"
                                 onClick={() => openViewQuestions('quiz', q.id, q.title)}>
                                 <Eye size={14} />
@@ -462,6 +541,10 @@ export default function DashboardProf() {
                           <td>{statusBadge(ex.statut)}</td>
                           <td>
                             <div className="flex gap-2">
+                              <button className="btn btn-ghost btn-sm" title="Résultats étudiants"
+                                onClick={() => openExamResults(ex)}>
+                                <BarChart3 size={14} />
+                              </button>
                               <button className="btn btn-ghost btn-sm" title="Voir les questions"
                                 onClick={() => openViewQuestions('exam', ex.id, ex.title)}>
                                 <Eye size={14} />
@@ -473,14 +556,32 @@ export default function DashboardProf() {
                               <button className="btn btn-ghost btn-sm" onClick={() => { setAiTarget({type:'exam',id:ex.id}); setTab('ai') }}>
                                 <Brain size={14} /> IA
                               </button>
+                              <button className="btn btn-ghost btn-sm" title="Supprimer l'examen" style={{ color: 'var(--danger)' }}
+                                onClick={() => deleteExam(ex.id)}>
+                                <Trash2 size={14} />
+                              </button>
                               {ex.statut === 'DRAFT' || ex.statut === 'SCHEDULED' ? (
-                                <button className="btn btn-secondary btn-sm" onClick={() => startExam(ex.id)}>
-                                  <Play size={14} /> Démarrer
+                                <button className="btn btn-secondary btn-sm" onClick={() => openLobby(ex.id)}>
+                                  <Users size={14} /> Ouvrir le lobby
                                 </button>
+                              ) : ex.statut === 'LOBBY' ? (
+                                <>
+                                  <button className="btn btn-primary btn-sm" onClick={() => startExam(ex.id)}>
+                                    <Play size={14} /> Lancer 🚀
+                                  </button>
+                                  <button className="btn btn-secondary btn-sm" onClick={() => setLiveExam(ex)}>
+                                    <Users size={14} /> Suivre
+                                  </button>
+                                </>
                               ) : ex.statut === 'ACTIVE' ? (
-                                <button className="btn btn-danger btn-sm" onClick={() => finishExam(ex.id)}>
-                                  <Square size={14} /> Terminer
-                                </button>
+                                <>
+                                  <button className="btn btn-secondary btn-sm" onClick={() => setLiveExam(ex)}>
+                                    <Users size={14} /> Suivre
+                                  </button>
+                                  <button className="btn btn-danger btn-sm" onClick={() => finishExam(ex.id)}>
+                                    <Square size={14} /> Terminer
+                                  </button>
+                                </>
                               ) : null}
                             </div>
                           </td>
@@ -492,12 +593,33 @@ export default function DashboardProf() {
           </div>
         )}
 
+        {liveExam && (
+          <ExamLiveMonitor
+            exam={liveExam}
+            onClose={() => setLiveExam(null)}
+          />
+        )}
+
+        {resultsModal && (
+          <ResultsModal
+            modal={resultsModal}
+            loading={resultsLoading}
+            onClose={() => setResultsModal(null)}
+          />
+        )}
+
         {/* ── Tab: IA ── */}
         {tab === 'ai' && (
-          <div style={{ marginBottom: 16 }}>
+          <div style={{ marginBottom: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
             <button type="button" className="btn btn-ghost btn-sm" onClick={reviewLastGeneration}>
               <Eye size={14} /> Revoir la dernière génération IA
             </button>
+            {aiResult && (
+              <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }}
+                onClick={() => { setAiResult(null); sessionStorage.removeItem(AI_RESULT_STORAGE_KEY) }}>
+                <Trash2 size={14} /> Effacer
+              </button>
+            )}
           </div>
         )}
         {tab === 'ai' && (
@@ -816,6 +938,87 @@ export default function DashboardProf() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function ResultsModal({ modal, loading, onClose }) {
+  const items = modal?.items ?? []
+  const isQuiz = modal?.type === 'quiz'
+
+  return (
+    <div style={modalOverlay} onClick={onClose}>
+      <div
+        className="card"
+        style={{ width: 640, maxWidth: '95vw', maxHeight: '85vh', overflow: 'auto' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 16 }}>
+          Résultats — {modal?.title}
+        </h2>
+        {loading ? (
+          <div className="loading-screen"><div className="spinner" /></div>
+        ) : items.length === 0 ? (
+          <p className="text-muted">Aucune soumission pour le moment.</p>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
+                <th style={{ padding: 8 }}>Étudiant</th>
+                <th style={{ padding: 8 }}>Statut</th>
+                <th style={{ padding: 8 }}>Score</th>
+                <th style={{ padding: 8 }}>Début</th>
+                <th style={{ padding: 8 }}>Fin</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((row) => {
+                const name = isQuiz
+                  ? `${row.studentFirstName || ''} ${row.studentLastName || ''}`.trim()
+                  : row.studentName
+                const scoreNum = isQuiz ? (row.totalScore ?? 0) : (row.score ?? 0)
+                const maxScoreNum = row.maxScore ?? 0
+                const pctVal = isQuiz
+                  ? (row.percentageScore ?? 0)
+                  : (row.percentage ?? (maxScoreNum > 0 ? (scoreNum / maxScoreNum) * 100 : 0))
+
+                return (
+                  <tr key={row.id || row.submissionId} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: 10 }}>{name || '—'}</td>
+                    <td style={{ padding: 10 }}>{row.status || row.statut}</td>
+                    <td style={{ padding: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontWeight: 600 }}>{scoreNum} / {maxScoreNum}</span>
+                        <span style={{
+                          fontSize: 11,
+                          padding: '2px 6px',
+                          borderRadius: 4,
+                          fontWeight: 'bold',
+                          backgroundColor: pctVal >= 75 ? 'rgba(16, 185, 129, 0.15)' : pctVal >= 50 ? 'rgba(245, 158, 11, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+                          color: pctVal >= 75 ? '#10b981' : pctVal >= 50 ? '#f59e0b' : '#ef4444'
+                        }}>
+                          {pctVal.toFixed(0)}%
+                        </span>
+                      </div>
+                    </td>
+                    <td style={{ padding: 10, fontSize: 12 }}>
+                      {row.startedAt ? new Date(row.startedAt).toLocaleString('fr-FR') : '—'}
+                    </td>
+                    <td style={{ padding: 10, fontSize: 12 }}>
+                      {(row.submittedAt || row.completedAt)
+                        ? new Date(row.submittedAt || row.completedAt).toLocaleString('fr-FR')
+                        : '—'}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+        <button type="button" className="btn btn-ghost" style={{ marginTop: 16 }} onClick={onClose}>
+          Fermer
+        </button>
+      </div>
     </div>
   )
 }

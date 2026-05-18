@@ -2,7 +2,8 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Clock, Send, ArrowLeft, CheckCircle, XCircle } from 'lucide-react'
-import { getQuizQuestions, submitQuiz, getQuizResult } from '../api/api'
+import { getQuizQuestions, submitQuiz, getQuizResult, reportQuizProgress } from '../api/api'
+import { useCountdownTimer, formatCountdown } from '../utils/useCountdownTimer'
 import { getStoredTabSession, setupQuizTabLock } from '../utils/quizTabLock'
 
 const answersKey = (tentativeId) => `eval-quiz-answers-${tentativeId}`
@@ -17,12 +18,6 @@ function parseOptions(options) {
   }
 }
 
-function formatTime(seconds) {
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return `${m}:${String(s).padStart(2, '0')}`
-}
-
 export default function QuizPlayer() {
   const { tentativeId } = useParams()
   const navigate = useNavigate()
@@ -30,15 +25,15 @@ export default function QuizPlayer() {
   const [meta, setMeta] = useState(null)
   const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState({})
-  const [timeLeft, setTimeLeft] = useState(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [result, setResult] = useState(null)
   const [tabBlocked, setTabBlocked] = useState(false)
 
-  const timerRef = useRef(null)
   const submitRef = useRef(null)
+  const progressTimer = useRef(null)
+  const timerStorageKey = `eval-quiz-deadline-${tentativeId}`
 
   const persistAnswers = useCallback(
     (next) => {
@@ -84,6 +79,25 @@ export default function QuizPlayer() {
 
   submitRef.current = doSubmit
 
+  const initialSecs = meta?.deadline
+    ? Math.max(0, Math.floor((new Date(meta.deadline).getTime() - Date.now()) / 1000))
+    : meta?.dureeMinutes
+      ? meta.dureeMinutes * 60
+      : null
+
+  const { secondsLeft, syncFromServer } = useCountdownTimer(
+    initialSecs != null ? timerStorageKey : null,
+    initialSecs,
+    () => submitRef.current?.(true),
+  )
+
+  useEffect(() => {
+    if (meta?.deadline) {
+      const left = Math.max(0, Math.floor((new Date(meta.deadline).getTime() - Date.now()) / 1000))
+      syncFromServer(left)
+    }
+  }, [meta?.deadline, syncFromServer])
+
   useEffect(() => {
     if (!getStoredTabSession(tentativeId)) {
       setTabBlocked(true)
@@ -114,17 +128,8 @@ export default function QuizPlayer() {
         const stored = localStorage.getItem(answersKey(tentativeId))
         if (stored) setAnswers(JSON.parse(stored))
 
-        const deadline = new Date(data.deadline).getTime()
-        const tick = () => {
-          const left = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
-          setTimeLeft(left)
-          if (left <= 0) {
-            clearInterval(timerRef.current)
-            submitRef.current?.(true)
-          }
-        }
-        tick()
-        timerRef.current = setInterval(tick, 1000)
+        const left = Math.max(0, Math.floor((new Date(data.deadline).getTime() - Date.now()) / 1000))
+        syncFromServer(left)
       } catch {
         toast.error('Impossible de charger le quiz')
         navigate('/student-dashboard')
@@ -135,13 +140,19 @@ export default function QuizPlayer() {
     load()
     return () => {
       cleanupTabLock()
-      clearInterval(timerRef.current)
+      if (progressTimer.current) clearTimeout(progressTimer.current)
     }
   }, [tentativeId, navigate])
 
   const setAnswer = (questionId, value) => {
     if (submitted) return
-    persistAnswers({ ...answers, [questionId]: value })
+    const next = { ...answers, [questionId]: value }
+    persistAnswers(next)
+    if (progressTimer.current) clearTimeout(progressTimer.current)
+    progressTimer.current = setTimeout(() => {
+      const count = Object.values(next).filter((v) => v != null && String(v).trim() !== '').length
+      reportQuizProgress(tentativeId, count, questions.length).catch(() => {})
+    }, 400)
   }
 
   if (loading) {
@@ -171,23 +182,23 @@ export default function QuizPlayer() {
               Tentative #{tentativeId}
             </p>
           </div>
-          {!submitted && timeLeft !== null && (
+          {!submitted && secondsLeft !== null && (
             <div
-              className={`timer-badge ${timeLeft < 60 ? 'danger' : ''}`}
+              className={`timer-badge ${secondsLeft < 60 ? 'danger' : ''}`}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
                 padding: '8px 16px',
                 borderRadius: 8,
-                background: timeLeft < 60 ? 'rgba(255,77,109,0.15)' : 'rgba(108,99,255,0.15)',
-                color: timeLeft < 60 ? 'var(--danger)' : 'var(--primary)',
+                background: secondsLeft < 60 ? 'rgba(255,77,109,0.15)' : 'rgba(108,99,255,0.15)',
+                color: secondsLeft < 60 ? 'var(--danger)' : 'var(--primary)',
                 fontWeight: 700,
                 fontSize: 18,
               }}
             >
               <Clock size={20} />
-              {formatTime(timeLeft)}
+              {formatCountdown(secondsLeft)}
             </div>
           )}
         </div>
@@ -233,6 +244,12 @@ function ResultPanel({ result }) {
       <p className="text-muted" style={{ marginTop: 8 }}>
         Statut : {result.statut}
       </p>
+      {result.rank != null && result.rank > 0 && (
+        <p style={{ marginTop: 12, fontSize: 18, fontWeight: 700, color: 'var(--primary)' }}>
+          Classement : {result.rank}
+          {result.leaderboardSize ? ` / ${result.leaderboardSize}` : ''}
+        </p>
+      )}
       {result.feedback?.length > 0 && (
         <div style={{ marginTop: 24 }}>
           <h3 style={{ fontSize: 16, marginBottom: 12 }}>Détail par question</h3>

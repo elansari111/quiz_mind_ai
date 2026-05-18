@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import toast from 'react-hot-toast'
-import { BookOpen, ChevronDown, ChevronRight, LogOut, Users, X } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronRight, LogOut, Plus, Users, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { getTeacherQuizBoard, getTentativeDetail } from '../api/teacherApi'
+import { getTeacherQuizBoard, getTentativeDetail, getQuizLeaderboard, getQuizStatistics, createEvalQuiz } from '../api/teacherApi'
+import LeaderboardTable from '../components/LeaderboardTable'
+import LiveActivityFeed from '../components/LiveActivityFeed'
 
 const STATUT_STYLES = {
   PAS_COMMENCE: { color: 'var(--text-muted)' },
@@ -18,14 +20,21 @@ function formatDate(d) {
   return new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-export default function TeacherDashboard() {
+export default function TeacherDashboard({ embedded = false }) {
   const { user, logout } = useAuth()
   const [board, setBoard] = useState(null)
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState({})
+  const [showCreateQuiz, setShowCreateQuiz] = useState(false)
+  const [newQuiz, setNewQuiz] = useState({ titre: '', description: '', dureeMinutes: 30 })
+  const [creating, setCreating] = useState(false)
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [quizStats, setQuizStats] = useState({})
+  const [quizLeaderboards, setQuizLeaderboards] = useState({})
+  const [activities, setActivities] = useState([])
   const stompRef = useRef(null)
+  const activityId = useRef(0)
 
   const computeStats = () => {
     if (!board || !board.quizzes) return { totalQuizzes: 0, activeQuizzes: 0, activeStudents: 0, finishedStudents: 0 }
@@ -58,7 +67,11 @@ export default function TeacherDashboard() {
       const data = await getTeacherQuizBoard()
       setBoard(data)
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Erreur de chargement')
+      const msg = err.response?.data?.message || err.message || 'Erreur de chargement'
+      toast.error(msg)
+      if (msg.includes('évaluation') || msg.includes('eval')) {
+        toast('Utilisez le compte prof@quizmind.com pour le module quiz eval.', { duration: 6000 })
+      }
     } finally {
       setLoading(false)
     }
@@ -89,28 +102,78 @@ export default function TeacherDashboard() {
     return () => client.deactivate()
   }, [board?.profId, loadBoard])
 
+  const pushActivity = (message) => {
+    activityId.current += 1
+    setActivities((prev) => [
+      { id: activityId.current, time: new Date().toLocaleTimeString('fr-FR'), message },
+      ...prev,
+    ])
+  }
+
+  const loadQuizMonitoring = async (quizId) => {
+    try {
+      const [stats, lb] = await Promise.all([
+        getQuizStatistics(quizId),
+        getQuizLeaderboard(quizId),
+      ])
+      setQuizStats((prev) => ({ ...prev, [quizId]: stats }))
+      setQuizLeaderboards((prev) => ({ ...prev, [quizId]: lb }))
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Impossible de charger le classement'
+      toast.error(msg)
+    }
+  }
+
   const handleWsEvent = (payload) => {
-    const { event, studentName, quizId, score, totalPoints } = payload
+    const {
+      event,
+      studentName,
+      quizId,
+      tentativeId,
+      score,
+      totalPoints,
+      answeredCount,
+      totalQuestions,
+      leaderboard,
+    } = payload
 
     if (event === 'studentStartedQuiz') {
       toast(`${studentName} a commencé le quiz`, { icon: '▶️' })
-      patchStudent(quizId, studentName, { statutCode: 'EN_COURS', statutLabel: 'En cours' })
+      pushActivity(`${studentName} a commencé le quiz`)
+      patchStudent(quizId, {
+        statutCode: 'EN_COURS',
+        statutLabel: 'En cours',
+        tentativeId,
+        etudiantNom: studentName,
+      }, tentativeId, studentName)
+      loadBoard()
     } else if (event === 'studentFinishedQuiz') {
       toast.success(`${studentName} a terminé — score : ${score ?? 0}/${totalPoints ?? '?'}`)
-      patchStudent(quizId, studentName, {
+      pushActivity(`${studentName} a terminé — ${score ?? 0}/${totalPoints ?? '?'} pts`)
+      patchStudent(quizId, {
         statutCode: 'TERMINE',
         statutLabel: 'Terminé',
         score,
         dateFin: payload.finishedAt,
-      })
+        tentativeId,
+        etudiantNom: studentName,
+      }, tentativeId, studentName)
+      loadBoard()
+    } else if (event === 'studentProgress') {
+      pushActivity(`${studentName} — ${answeredCount ?? '?'}/${totalQuestions ?? '?'} réponses`)
+      patchStudent(quizId, { statutCode: 'EN_COURS', statutLabel: 'En cours' }, tentativeId, studentName)
+    } else if (event === 'leaderboardUpdated' && leaderboard) {
+      setQuizLeaderboards((prev) => ({ ...prev, [quizId]: leaderboard }))
     } else if (event === 'studentDuplicateTab') {
       toast.error(`${studentName} : multi-onglet détecté`)
+      pushActivity(`${studentName} : multi-onglet détecté`)
     } else {
       loadBoard()
     }
+    if (quizId) loadQuizMonitoring(quizId)
   }
 
-  const patchStudent = (quizId, studentName, patch) => {
+  const patchStudent = (quizId, patch, tentativeId, studentName) => {
     setBoard((prev) => {
       if (!prev) return prev
       return {
@@ -120,9 +183,12 @@ export default function TeacherDashboard() {
             ? q
             : {
                 ...q,
-                etudiants: q.etudiants.map((e) =>
-                  e.etudiantNom === studentName ? { ...e, ...patch } : e,
-                ),
+                etudiants: q.etudiants.map((e) => {
+                  const match =
+                    (tentativeId != null && e.tentativeId === tentativeId)
+                    || (studentName && e.etudiantNom === studentName)
+                  return match ? { ...e, ...patch } : e
+                }),
               },
         ),
       }
@@ -130,7 +196,11 @@ export default function TeacherDashboard() {
   }
 
   const toggleQuiz = (quizId) => {
-    setExpanded((prev) => ({ ...prev, [quizId]: !prev[quizId] }))
+    setExpanded((prev) => {
+      const next = !prev[quizId]
+      if (next) loadQuizMonitoring(quizId)
+      return { ...prev, [quizId]: next }
+    })
   }
 
   const openDetail = async (tentativeId) => {
@@ -144,6 +214,93 @@ export default function TeacherDashboard() {
     } finally {
       setDetailLoading(false)
     }
+  }
+
+  const handleCreateQuiz = async (e) => {
+    e.preventDefault()
+    if (!newQuiz.titre.trim()) {
+      toast.error('Titre requis')
+      return
+    }
+    setCreating(true)
+    try {
+      await createEvalQuiz({
+        titre: newQuiz.titre.trim(),
+        description: newQuiz.description.trim(),
+        dureeMinutes: Number(newQuiz.dureeMinutes) || 30,
+        dateDebut: new Date().toISOString(),
+        questions: [],
+      })
+      toast.success('Quiz créé — visible sur /student-dashboard')
+      setShowCreateQuiz(false)
+      setNewQuiz({ titre: '', description: '', dureeMinutes: 30 })
+      loadBoard()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Erreur création quiz')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const createQuizCard = (
+    <div className="card" style={{ marginBottom: 16, border: '1px solid rgba(108,99,255,0.35)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+        <div>
+          <h3 style={{ fontSize: 15, fontWeight: 600 }}>Quiz évaluation (étudiants)</h3>
+          <p className="text-muted" style={{ fontSize: 13, marginTop: 6 }}>
+            Visible sur <strong>/student-dashboard</strong>. Démo : prof@quizmind.com / etudiant1@quizmind.com — password
+          </p>
+        </div>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreateQuiz((v) => !v)}>
+          <Plus size={14} /> {showCreateQuiz ? 'Annuler' : 'Nouveau quiz eval'}
+        </button>
+      </div>
+      {showCreateQuiz && (
+        <form onSubmit={handleCreateQuiz} style={{ marginTop: 16, display: 'grid', gap: 12, maxWidth: 480 }}>
+          <input className="form-input" placeholder="Titre" value={newQuiz.titre}
+            onChange={(e) => setNewQuiz({ ...newQuiz, titre: e.target.value })} required />
+          <textarea className="form-input" placeholder="Description" rows={2} value={newQuiz.description}
+            onChange={(e) => setNewQuiz({ ...newQuiz, description: e.target.value })} />
+          <input className="form-input" type="number" min={1} placeholder="Durée (min)"
+            value={newQuiz.dureeMinutes}
+            onChange={(e) => setNewQuiz({ ...newQuiz, dureeMinutes: e.target.value })} />
+          <button type="submit" className="btn btn-primary" disabled={creating}>
+            {creating ? 'Création…' : 'Créer le quiz'}
+          </button>
+        </form>
+      )}
+    </div>
+  )
+
+  if (embedded) {
+    return (
+      <>
+        {createQuizCard}
+        {loading ? (
+          <div className="loading-screen"><div className="spinner" /></div>
+        ) : !board?.quizzes?.length ? (
+          <div className="card">
+            <p className="text-muted" style={{ padding: 24, textAlign: 'center' }}>
+              Aucun quiz eval. Créez-en un ou utilisez le compte démo prof@quizmind.com.
+            </p>
+          </div>
+        ) : (
+          <QuizBoardPanel
+            board={board}
+            stats={stats}
+            activities={activities}
+            expanded={expanded}
+            quizStats={quizStats}
+            quizLeaderboards={quizLeaderboards}
+            toggleQuiz={toggleQuiz}
+            openDetail={openDetail}
+          />
+        )}
+        {(detail || detailLoading) && (
+          <DetailModal detail={detail} loading={detailLoading} onClose={() => setDetail(null)} />
+        )}
+      </>
+    )
   }
 
   return (
@@ -169,17 +326,55 @@ export default function TeacherDashboard() {
         <div style={{ marginBottom: 24 }}>
           <h1 style={{ fontSize: 28, fontWeight: 700 }}>Tableau de bord professeur</h1>
           <p className="text-muted" style={{ marginTop: 4 }}>
-            Suivi en temps réel (WebSocket) + état initial au chargement
+            Suivi en temps réel (WebSocket) + scores et classement
           </p>
         </div>
+
+        {createQuizCard}
 
         {loading ? (
           <div className="loading-screen">
             <div className="spinner" />
           </div>
+        ) : !board?.quizzes?.length ? (
+          <div className="card">
+            <p className="text-muted" style={{ padding: 24, textAlign: 'center' }}>
+              Aucun quiz eval. Créez-en un ou utilisez le compte démo prof@quizmind.com.
+            </p>
+          </div>
         ) : (
+          <QuizBoardPanel
+            board={board}
+            stats={stats}
+            activities={activities}
+            expanded={expanded}
+            quizStats={quizStats}
+            quizLeaderboards={quizLeaderboards}
+            toggleQuiz={toggleQuiz}
+            openDetail={openDetail}
+          />
+        )}
+      </main>
+
+      {(detail || detailLoading) && (
+        <DetailModal detail={detail} loading={detailLoading} onClose={() => setDetail(null)} />
+      )}
+    </div>
+  )
+}
+
+function QuizBoardPanel({
+  board,
+  stats,
+  activities,
+  expanded,
+  quizStats,
+  quizLeaderboards,
+  toggleQuiz,
+  openDetail,
+}) {
+  return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Live Stat Cards Grid */}
             <div className="card-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20 }}>
               <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(108, 99, 255, 0.05), rgba(108, 99, 255, 0.15))', border: '1px solid rgba(108, 99, 255, 0.25)', backdropFilter: 'blur(10px)', transition: 'all 0.3s ease' }}>
                 <div className="stat-icon" style={{ background: 'rgba(108, 99, 255, 0.15)', color: 'var(--primary)' }}>📚</div>
@@ -225,6 +420,11 @@ export default function TeacherDashboard() {
 
             <div style={{ height: 1, background: 'var(--border)', margin: '8px 0' }} />
 
+            <div className="card" style={{ marginBottom: 16 }}>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>Activité en direct</h3>
+              <LiveActivityFeed activities={activities} />
+            </div>
+
             {(board?.quizzes ?? []).map((quiz) => (
               <div key={quiz.id} className="card">
                 <button
@@ -253,7 +453,22 @@ export default function TeacherDashboard() {
                 </button>
 
                 {expanded[quiz.id] && (
-                  <div style={{ marginTop: 20, overflowX: 'auto' }}>
+                  <div style={{ marginTop: 20 }}>
+                    {quizStats[quiz.id] && (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10, marginBottom: 16 }}>
+                        <MiniStat label="En cours" value={quizStats[quiz.id].activeStudentsCount} />
+                        <MiniStat label="Terminés" value={quizStats[quiz.id].finishedStudentsCount} />
+                        <MiniStat label="Moyenne %" value={`${(quizStats[quiz.id].averagePercentage ?? 0).toFixed(1)}%`} />
+                        <MiniStat label="Meilleur" value={quizStats[quiz.id].highestScore ?? 0} />
+                      </div>
+                    )}
+                    {quizLeaderboards[quiz.id]?.length > 0 && (
+                      <div style={{ marginBottom: 16 }}>
+                        <h4 style={{ fontSize: 14, marginBottom: 8 }}>Classement</h4>
+                        <LeaderboardTable entries={quizLeaderboards[quiz.id]} />
+                      </div>
+                    )}
+                    <div style={{ overflowX: 'auto' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                       <thead>
                         <tr style={{ borderBottom: '1px solid var(--border)', color: 'var(--text-muted)' }}>
@@ -291,17 +506,20 @@ export default function TeacherDashboard() {
                         })}
                       </tbody>
                     </table>
+                    </div>
                   </div>
                 )}
               </div>
             ))}
           </div>
-        )}
-      </main>
+  )
+}
 
-      {(detail || detailLoading) && (
-        <DetailModal detail={detail} loading={detailLoading} onClose={() => setDetail(null)} />
-      )}
+function MiniStat({ label, value }) {
+  return (
+    <div style={{ padding: 10, borderRadius: 8, border: '1px solid var(--border)', textAlign: 'center' }}>
+      <div style={{ fontSize: 18, fontWeight: 700 }}>{value}</div>
+      <div className="text-muted" style={{ fontSize: 11 }}>{label}</div>
     </div>
   )
 }

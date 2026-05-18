@@ -39,3 +39,8 @@ export async function getQuizResult(tentativeId) {
   const { data } = await api.get(`/student/tentative/${tentativeId}/result`)
   return data
 }
+
+/** Signale la progression (réponses saisies) au professeur en temps réel. */
+export async function reportQuizProgress(tentativeId, answeredCount, totalQuestions) {
+  await api.post(`/student/tentative/${tentativeId}/progress`, { answeredCount, totalQuestions })
+}

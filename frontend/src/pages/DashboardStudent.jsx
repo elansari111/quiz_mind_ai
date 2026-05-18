@@ -5,7 +5,7 @@ import api from '../api/axios'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import toast from 'react-hot-toast'
-import { BookOpen, ClipboardList, Trophy, Clock, LogOut, CheckCircle, XCircle } from 'lucide-react'
+import { BookOpen, ClipboardList, Trophy, Clock, LogOut, CheckCircle, XCircle, Play } from 'lucide-react'
 
 export default function DashboardStudent() {
   const { user, logout } = useAuth()
@@ -86,6 +86,12 @@ export default function DashboardStudent() {
           </button>
           <button className={`nav-item ${tab==='history'?'active':''}`} onClick={() => setTab('history')}>
             <Trophy size={18} /> Mon historique
+          </button>
+          
+          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '8px 12px' }} />
+          
+          <button type="button" className="nav-item" onClick={() => navigate('/student-dashboard')}>
+            <Play size={18} style={{ color: 'var(--primary)' }} /> Quiz éval (Live)
           </button>
         </nav>
         <div style={{ padding: '0 12px' }}>

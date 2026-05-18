@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import toast from 'react-hot-toast'
-import { BookOpen, Clock, LogOut, Play } from 'lucide-react'
+import { BookOpen, Clock, LogOut, Play, ClipboardList } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { getAvailableQuizzes, startQuiz } from '../api/api'
 
@@ -81,7 +81,10 @@ export default function StudentDashboard() {
         <div className="sidebar-logo">🧠 QuizMind AI</div>
         <nav className="sidebar-nav">
           <button type="button" className="nav-item active">
-            <BookOpen size={18} /> Quiz eval
+            <BookOpen size={18} /> Quiz eval (Live)
+          </button>
+          <button type="button" className="nav-item" onClick={() => navigate('/dashboard-etudiant')}>
+            <ClipboardList size={18} style={{ color: 'var(--primary)' }} /> Examens classiques
           </button>
         </nav>
         <div style={{ padding: '16px 24px', borderTop: '1px solid var(--border)' }}>

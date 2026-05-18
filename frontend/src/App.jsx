@@ -8,7 +8,6 @@ import DashboardStudent from './pages/DashboardStudent'
 import ExamPage       from './pages/ExamPage'
 import StudentDashboard from './pages/StudentDashboard'
 import QuizPlayer     from './pages/QuizPlayer'
-import TeacherDashboard from './pages/TeacherDashboard'
 import EvalNotificationsBridge from './components/EvalNotificationsBridge'
 import './index.css'
 
@@ -53,7 +52,7 @@ function AppRoutes() {
       }/>
 
       <Route path="/teacher-dashboard" element={
-        <PrivateRoute role="ROLE_PROF"><TeacherDashboard /></PrivateRoute>
+        <Navigate to="/dashboard-prof" state={{ tab: 'live' }} replace />
       }/>
 
       {/* Redirection racine selon le rôle */}
@@ -61,7 +60,7 @@ function AppRoutes() {
         user
           ? user.roles?.includes('ROLE_PROF')
             ? <Navigate to="/dashboard-prof" replace />
-            : <Navigate to="/dashboard-etudiant" replace />
+            : <Navigate to="/student-dashboard" replace />
           : <Navigate to="/login" replace />
       }/>
 

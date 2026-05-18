@@ -1,11 +1,14 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
+import { startExamSession, getActiveExamSubmission, reportExamProgress } from '../api/examApi'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import toast from 'react-hot-toast'
 import { Clock, Send, AlertTriangle } from 'lucide-react'
+import { useCountdownTimer, formatCountdown } from '../utils/useCountdownTimer'
+import LeaderboardTable from '../components/LeaderboardTable'
 
 export default function ExamPage() {
   const { id } = useParams()
@@ -15,24 +18,81 @@ export default function ExamPage() {
 
   const [exam, setExam]         = useState(null)
   const [questions, setQuestions] = useState([])
-  const [answers, setAnswers]   = useState({})   // { questionId: answerId }
-  const [timeLeft, setTimeLeft] = useState(null)
+  const [answers, setAnswers]   = useState({})
   const [submitted, setSubmitted] = useState(false)
   const [result, setResult]     = useState(null)
   const [loading, setLoading]   = useState(true)
   const [examEnded, setExamEnded] = useState(false)
+  const [submissionId, setSubmissionId] = useState(null)
+  const [leaderboard, setLeaderboard] = useState([])
 
   const stompRef    = useRef(null)
-  const timerRef    = useRef(null)
+  const submitRef   = useRef(null)
+  const progressTimer = useRef(null)
+  const sessionInitiated = useRef(false)
+
+  const timerKey = isQuiz ? `quiz-timer-${id}` : `exam-timer-${id}`
+  const durationSecs = exam?.durationMinutes ? exam.durationMinutes * 60 : null
+  const clearTimerRef = useRef(() => {})
+
+  const { secondsLeft, syncFromServer, clearTimer } = useCountdownTimer(
+    durationSecs != null ? timerKey : null,
+    durationSecs,
+    () => {
+      toast.error('⏰ Temps écoulé ! Soumission automatique.')
+      submitRef.current?.()
+    },
+  )
+  clearTimerRef.current = clearTimer
+
+  const handleSubmit = useCallback(async () => {
+    if (submitted) return
+    setSubmitted(true)
+    clearTimerRef.current()
+
+    try {
+      const submissionData = {
+        answers: Object.entries(answers).map(([qId, aId]) => ({
+          questionId: parseInt(qId, 10),
+          selectedAnswerId: (typeof aId === 'number' || (typeof aId === 'string' && !isNaN(aId))) ? parseInt(aId, 10) : null,
+          textAnswer: (typeof aId === 'string' && isNaN(aId)) ? aId : null,
+        })),
+      }
+      if (isQuiz) {
+        submissionData.quizId = parseInt(id, 10)
+      } else {
+        submissionData.examId = parseInt(id, 10)
+      }
+
+      const res = await api.post('/submissions', submissionData)
+      setResult(res.data)
+
+      if (!isQuiz) {
+        stompRef.current?.publish({
+          destination: `/app/exam/${id}/submit`,
+          body: JSON.stringify({ studentName: `${user?.firstName} ${user?.lastName}` }),
+        })
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Erreur lors de la soumission')
+      setSubmitted(false)
+    }
+  }, [submitted, answers, isQuiz, id, user])
+
+  submitRef.current = handleSubmit
 
   useEffect(() => {
     loadData()
     if (!isQuiz) connectWebSocket()
     return () => {
       stompRef.current?.deactivate()
-      clearInterval(timerRef.current)
+      clearProgressTimer()
     }
   }, [id])
+
+  const clearProgressTimer = () => {
+    if (progressTimer.current) clearTimeout(progressTimer.current)
+  }
 
   const loadData = async () => {
     try {
@@ -40,16 +100,27 @@ export default function ExamPage() {
         const res = await api.get(`/quizzes/${id}`)
         setExam(res.data)
         setQuestions(res.data.questions ?? [])
-        setTimeLeft(res.data.durationMinutes * 60)
       } else {
         const res = await api.get(`/exams/${id}`)
         setExam(res.data)
-        setTimeLeft(res.data.durationMinutes * 60)
-        // Charger les questions
         const qRes = await api.get(`/exams/${id}/questions`).catch(() => ({ data: [] }))
         setQuestions(qRes.data)
+        if ((res.data.statut === 'ACTIVE' || res.data.statut === 'LOBBY') && !sessionInitiated.current) {
+          sessionInitiated.current = true
+          let active = await getActiveExamSubmission(id)
+          if (!active) {
+            active = await startExamSession(id)
+          }
+          setSubmissionId(active.id)
+          if (res.data.statut === 'ACTIVE' && active.remainingTimeSeconds != null) {
+            syncFromServer(active.remainingTimeSeconds)
+          }
+        }
       }
-    } catch { toast.error(isQuiz ? 'Quiz introuvable' : 'Examen introuvable') }
+    } catch { 
+      toast.error(isQuiz ? 'Quiz introuvable' : 'Examen introuvable') 
+      sessionInitiated.current = false
+    }
     finally { setLoading(false) }
   }
 
@@ -62,17 +133,23 @@ export default function ExamPage() {
         client.subscribe(`/topic/exam/${id}`, msg => {
           const data = JSON.parse(msg.body)
           switch (data.event) {
+            case 'EXAM_LAUNCHED':
+              toast.success('🚀 L\'épreuve commence maintenant ! Bonne chance !')
+              loadData()
+              break
             case 'TIMER_TICK':
-              setTimeLeft(data.secondsLeft)
+              syncFromServer(data.secondsLeft)
               break
             case 'TIME_UP':
-              toast.error('⏰ Temps écoulé ! Soumission automatique.')
-              handleSubmit()
+              submitRef.current?.()
               break
             case 'EXAM_FINISHED':
               toast.error('🏁 L\'examen a été terminé par le professeur.')
               setExamEnded(true)
-              handleSubmit()
+              submitRef.current?.()
+              break
+            case 'LEADERBOARD_UPDATED':
+              if (data.leaderboard) setLeaderboard(data.leaderboard)
               break
           }
         })
@@ -90,53 +167,20 @@ export default function ExamPage() {
 
   const handleAnswer = (questionId, answerId) => {
     if (submitted) return
-    setAnswers(prev => ({ ...prev, [questionId]: answerId }))
+    setAnswers((prev) => {
+      const next = { ...prev, [questionId]: answerId }
+      if (!isQuiz && submissionId) {
+        clearProgressTimer()
+        progressTimer.current = setTimeout(() => {
+          const count = Object.keys(next).length
+          reportExamProgress(submissionId, count, questions.length).catch(() => {})
+        }, 400)
+      }
+      return next
+    })
   }
 
-  const handleSubmit = async () => {
-    if (submitted) return
-    setSubmitted(true)
-    clearInterval(timerRef.current)
-
-    try {
-      const submissionData = {
-        answers: Object.entries(answers).map(([qId, aId]) => ({
-          questionId: parseInt(qId),
-          selectedAnswerId: (typeof aId === 'number' || (typeof aId === 'string' && !isNaN(aId))) ? parseInt(aId) : null,
-          textAnswer: (typeof aId === 'string' && isNaN(aId)) ? aId : null
-        }))
-      }
-      if (isQuiz) {
-        submissionData.quizId = parseInt(id)
-      } else {
-        submissionData.examId = parseInt(id)
-      }
-
-      const res = await api.post('/submissions', submissionData)
-      setResult(res.data)
-
-      if (!isQuiz) {
-        // Notifier le serveur via WS
-        stompRef.current?.publish({
-          destination: `/app/exam/${id}/submit`,
-          body: JSON.stringify({ studentName: `${user?.firstName} ${user?.lastName}` })
-        })
-      }
-    } catch (err) {
-      toast.error('Erreur lors de la soumission')
-      setSubmitted(false)
-    }
-  }
-
-  // Format du timer
-  const formatTime = secs => {
-    if (secs === null) return '--:--'
-    const m = Math.floor(secs / 60).toString().padStart(2, '0')
-    const s = (secs % 60).toString().padStart(2, '0')
-    return `${m}:${s}`
-  }
-
-  const isWarning = timeLeft !== null && timeLeft < 300 // < 5 min
+  const isWarning = secondsLeft !== null && secondsLeft < 300
 
   if (loading) return <div className="loading-screen"><div className="spinner" /></div>
 
@@ -182,6 +226,12 @@ export default function ExamPage() {
             <p style={{ fontSize:14, color:'var(--text-muted)' }}>{result.feedbackIA}</p>
           </div>
         )}
+        {leaderboard.length > 0 && (
+          <div style={{ marginBottom: 24, textAlign: 'left' }}>
+            <h3 style={{ fontSize: 16, marginBottom: 12 }}>Classement</h3>
+            <LeaderboardTable entries={leaderboard} highlightStudentId={user?.id} />
+          </div>
+        )}
         <button className="btn btn-primary btn-full"
           onClick={() => navigate('/dashboard-etudiant')}>
           Retour au tableau de bord
@@ -200,6 +250,34 @@ export default function ExamPage() {
       </div>
     </div>
   )
+
+  // ── Salle d'attente (Lobby) ──
+  if (exam && exam.statut === 'LOBBY') {
+    return (
+      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
+        <div className="card text-center" style={{ maxWidth: 500, width: '100%', padding: '40px 32px', boxShadow: 'var(--shadow)', border: '1px solid var(--border)', background: 'var(--bg-card)' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 80, height: 80, borderRadius: '50%', background: 'rgba(108,99,255,0.15)', marginBottom: 24 }}>
+            <span style={{ fontSize: 40, animation: 'pulse 2s infinite' }}>⏳</span>
+          </div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 12 }}>Salle d'attente</h1>
+          <h2 style={{ fontSize: 18, color: 'var(--primary)', fontWeight: 600, marginBottom: 16 }}>{exam.title}</h2>
+          
+          <div style={{ background: 'var(--bg)', borderRadius: 12, padding: 20, marginBottom: 24, border: '1px solid var(--border)' }}>
+            <div className="spinner" style={{ margin: '0 auto 16px auto', borderTopColor: 'var(--primary)' }} />
+            <p style={{ fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.6 }}>
+              Vous êtes bien connecté !<br />
+              Veuillez patienter pendant que le professeur attend que tous les étudiants rejoignent la session.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 13, color: 'var(--text-muted)' }}>
+            <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: 'var(--secondary)' }} />
+            Statut : Connecté & Prêt
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   // ── Page exam ──
   return (
@@ -222,7 +300,7 @@ export default function ExamPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <div className={`timer-box ${isWarning ? 'timer-warning' : ''}`}>
             <Clock size={20} style={{ verticalAlign: 'middle', marginRight: 8 }} />
-            {formatTime(timeLeft)}
+            {formatCountdown(secondsLeft)}
           </div>
           <button id="btn-submit-exam" className="btn btn-primary"
             onClick={handleSubmit} disabled={submitted}>
