@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
 import { Client } from '@stomp/stompjs'
@@ -10,12 +10,18 @@ import { BookOpen, ClipboardList, Trophy, Clock, LogOut, CheckCircle, XCircle, P
 export default function DashboardStudent() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const [tab, setTab]             = useState('quizzes')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const queryTab = searchParams.get('tab')
+  const [tab, setTab]             = useState(queryTab || 'quizzes')
   const [quizzes, setQuizzes]     = useState([])
   const [exams, setExams]         = useState([])
   const [history, setHistory]     = useState([])
   const [loading, setLoading]     = useState(true)
   const [activeExam, setActiveExam] = useState(null)  // examen en cours via WS
+
+  useEffect(() => {
+    if (queryTab) setTab(queryTab)
+  }, [queryTab])
   const stompRef = useRef(null)
 
   useEffect(() => { loadData(); connectWebSocket() }, [])
@@ -71,10 +77,16 @@ export default function DashboardStudent() {
       <aside className="sidebar">
         <div className="sidebar-logo">🧠 QuizMind AI</div>
         <nav className="sidebar-nav">
-          <button className={`nav-item ${tab==='quizzes'?'active':''}`} onClick={() => setTab('quizzes')}>
+          <button type="button" className="nav-item" onClick={() => navigate('/student-dashboard')}>
+            <Play size={18} style={{ color: 'var(--primary)' }} /> Quiz éval (Live)
+          </button>
+
+          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 12px' }} />
+
+          <button className={`nav-item ${tab==='quizzes'?'active':''}`} onClick={() => { setTab('quizzes'); setSearchParams({ tab: 'quizzes' }) }}>
             <BookOpen size={18} /> Quiz disponibles
           </button>
-          <button className={`nav-item ${tab==='exams'?'active':''}`} onClick={() => setTab('exams')}>
+          <button className={`nav-item ${tab==='exams'?'active':''}`} onClick={() => { setTab('exams'); setSearchParams({ tab: 'exams' }) }}>
             <ClipboardList size={18} />
             Examens en cours
             {exams.length > 0 && (
@@ -84,19 +96,16 @@ export default function DashboardStudent() {
               </span>
             )}
           </button>
-          <button className={`nav-item ${tab==='history'?'active':''}`} onClick={() => setTab('history')}>
+          <button className={`nav-item ${tab==='history'?'active':''}`} onClick={() => { setTab('history'); setSearchParams({ tab: 'history' }) }}>
             <Trophy size={18} /> Mon historique
           </button>
-          
-          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '8px 12px' }} />
-          
-          <button type="button" className="nav-item" onClick={() => navigate('/student-dashboard')}>
-            <Play size={18} style={{ color: 'var(--primary)' }} /> Quiz éval (Live)
-          </button>
         </nav>
-        <div style={{ padding: '0 12px' }}>
-          <button className="nav-item" onClick={() => { logout(); navigate('/login') }}>
-            <LogOut size={18} /> Déconnexion
+        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--border)' }}>
+          <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
+            {user?.firstName} {user?.lastName}
+          </p>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { logout(); navigate('/login') }} style={{ width: '100%', justifyContent: 'flex-start', paddingLeft: 0 }}>
+            <LogOut size={14} style={{ marginRight: 6 }} /> Déconnexion
           </button>
         </div>
       </aside>
@@ -130,24 +139,39 @@ export default function DashboardStudent() {
 
         {/* ── Tab: Quiz ── */}
         {tab === 'quizzes' && (
+          loading ? <QuizSkeletonGrid /> :
+          quizzes.length === 0 ? <p className="text-muted">Aucun quiz disponible</p> :
           <div className="card-grid">
-            {loading ? <div className="spinner" /> :
-             quizzes.length === 0 ? <p className="text-muted">Aucun quiz disponible</p> :
-             quizzes.map(q => (
-              <div key={q.id} className="card" style={{ display:'flex', flexDirection:'column', gap:12 }}>
+            {quizzes.map(q => (
+              <div key={q.id} className="card" style={{ display:'flex', flexDirection:'column', justifyContent:'space-between' }}>
                 <div>
-                  <h3 style={{ fontWeight: 700, marginBottom: 6 }}>{q.title}</h3>
-                  <p className="text-muted" style={{ fontSize: 13 }}>{q.description}</p>
-                </div>
-                <div className="flex items-center gap-2" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                  <Clock size={14} /> {q.durationMinutes} min
-                  <span style={{ marginLeft: 'auto' }}>
-                    {q.totalQuestions} questions
-                  </span>
+                  <QuizCardIcon />
+                  <h3 style={{ fontSize: 18, fontWeight: 600 }}>{q.title}</h3>
+                  {q.description && (
+                    <p className="text-muted" style={{ fontSize: 13, marginTop: 8 }}>
+                      {q.description}
+                    </p>
+                  )}
+                  <div style={{ display: 'flex', gap: 16, marginTop: 12, fontSize: 13, color: 'var(--text-muted)' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <Clock size={14} /> {q.durationMinutes} min
+                    </span>
+                    <span style={{ marginLeft: 'auto' }}>
+                      {q.totalQuestions} questions
+                    </span>
+                  </div>
                 </div>
                 <button id={`btn-quiz-${q.id}`} className="btn btn-primary btn-full"
+                  style={{
+                    marginTop: 16,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                  }}
                   onClick={() => startQuiz(q.id)}>
-                  Commencer le quiz →
+                  <Play size={16} />
+                  Commencer
                 </button>
               </div>
             ))}
@@ -156,8 +180,8 @@ export default function DashboardStudent() {
 
         {/* ── Tab: Examens ── */}
         {tab === 'exams' && (
-          <div>
-            {exams.length === 0 ? (
+          loading ? <QuizSkeletonGrid /> :
+          exams.length === 0 ? (
               <div className="card text-center" style={{ padding: 60 }}>
                 <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
                   <Clock size={48} style={{ color: 'var(--text-muted)', animation: 'pulse 1.5s infinite' }} />
@@ -186,8 +210,7 @@ export default function DashboardStudent() {
                   </div>
                 ))}
               </div>
-            )}
-          </div>
+            )
         )}
 
         {/* ── Tab: Historique ── */}
@@ -231,6 +254,41 @@ export default function DashboardStudent() {
           </div>
         )}
       </main>
+    </div>
+  )
+}
+
+function QuizCardIcon() {
+  return (
+    <div
+      style={{
+        width: 48,
+        height: 48,
+        borderRadius: 12,
+        background: 'rgba(108,99,255,0.15)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+      }}
+    >
+      <BookOpen size={24} color="var(--primary)" />
+    </div>
+  )
+}
+
+function QuizSkeletonGrid() {
+  return (
+    <div className="card-grid">
+      {[1, 2, 3].map(i => (
+        <div key={i} className="skeleton-card">
+          <div className="skeleton skeleton-circle" />
+          <div className="skeleton skeleton-title" style={{ marginTop: 8 }} />
+          <div className="skeleton skeleton-text" style={{ width: '80%', marginTop: 4 }} />
+          <div className="skeleton skeleton-text" style={{ width: '50%' }} />
+          <div className="skeleton" style={{ height: 38, borderRadius: 8, marginTop: 16 }} />
+        </div>
+      ))}
     </div>
   )
 }

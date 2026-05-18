@@ -22,6 +22,7 @@ export default function LeaderboardTable({ entries = [], highlightStudentId = nu
             return (
               <tr
                 key={`${e.studentId}-${e.tentativeId || e.submissionId || e.rank}`}
+                className="leaderboard-row"
                 style={{
                   borderBottom: '1px solid var(--border)',
                   background: highlighted ? 'rgba(108,99,255,0.08)' : 'transparent',

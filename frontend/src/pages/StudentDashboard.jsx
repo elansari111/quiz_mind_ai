@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import toast from 'react-hot-toast'
-import { BookOpen, Clock, LogOut, Play, ClipboardList } from 'lucide-react'
+import { BookOpen, Clock, LogOut, Play, ClipboardList, Trophy } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { getAvailableQuizzes, startQuiz } from '../api/api'
+import api from '../api/axios'
 
 export default function StudentDashboard() {
   const { user, logout } = useAuth()
@@ -14,6 +15,7 @@ export default function StudentDashboard() {
   const [evalStudentId, setEvalStudentId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [startingId, setStartingId] = useState(null)
+  const [examsCount, setExamsCount] = useState(0)
   const stompRef = useRef(null)
 
   const loadQuizzes = useCallback(async () => {
@@ -22,6 +24,10 @@ export default function StudentDashboard() {
       const data = await getAvailableQuizzes()
       setEvalStudentId(data.studentId)
       setQuizzes(data.quizzes ?? [])
+      
+      // Load active exams count for matching sidebar
+      const examsRes = await api.get('/exams/status/ACTIVE').catch(() => ({ data: [] }))
+      setExamsCount(examsRes.data?.length || 0)
     } catch (err) {
       const msg = err.response?.data?.message || 'Impossible de charger les quiz'
       toast.error(msg)
@@ -81,18 +87,34 @@ export default function StudentDashboard() {
         <div className="sidebar-logo">🧠 QuizMind AI</div>
         <nav className="sidebar-nav">
           <button type="button" className="nav-item active">
-            <BookOpen size={18} /> Quiz eval (Live)
+            <Play size={18} /> Quiz éval (Live)
           </button>
-          <button type="button" className="nav-item" onClick={() => navigate('/dashboard-etudiant')}>
-            <ClipboardList size={18} style={{ color: 'var(--primary)' }} /> Examens classiques
+
+          <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 12px' }} />
+
+          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant?tab=quizzes')}>
+            <BookOpen size={18} /> Quiz disponibles
+          </button>
+          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant?tab=exams')}>
+            <ClipboardList size={18} />
+            Examens en cours
+            {examsCount > 0 && (
+              <span style={{ marginLeft: 'auto', background: 'var(--danger)', color: '#fff',
+                borderRadius: 99, fontSize: 11, padding: '1px 7px', fontWeight: 700 }}>
+                {examsCount}
+              </span>
+            )}
+          </button>
+          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant?tab=history')}>
+            <Trophy size={18} /> Mon historique
           </button>
         </nav>
         <div style={{ padding: '16px 24px', borderTop: '1px solid var(--border)' }}>
           <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
             {user?.firstName} {user?.lastName}
           </p>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>
-            <LogOut size={14} /> Déconnexion
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { logout(); navigate('/login') }} style={{ width: '100%', justifyContent: 'flex-start', paddingLeft: 0 }}>
+            <LogOut size={14} style={{ marginRight: 6 }} /> Déconnexion
           </button>
         </div>
       </aside>
@@ -108,9 +130,7 @@ export default function StudentDashboard() {
           </div>
 
         {loading ? (
-          <div className="loading-screen">
-            <div className="spinner" />
-          </div>
+          <QuizSkeletonGrid />
         ) : quizzes.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: 48 }}>
             <BookOpen size={40} style={{ color: 'var(--text-muted)', marginBottom: 16 }} />
@@ -188,6 +208,22 @@ function QuizMeta({ quiz }) {
         <Clock size={14} /> {quiz.dureeMinutes} min
       </span>
       {quiz.actif === false && <span style={{ color: 'var(--warning)' }}>Fenêtre fermée</span>}
+    </div>
+  )
+}
+
+function QuizSkeletonGrid() {
+  return (
+    <div className="card-grid">
+      {[1, 2, 3].map(i => (
+        <div key={i} className="skeleton-card">
+          <div className="skeleton skeleton-circle" />
+          <div className="skeleton skeleton-title" style={{ marginTop: 8 }} />
+          <div className="skeleton skeleton-text" style={{ width: '80%', marginTop: 4 }} />
+          <div className="skeleton skeleton-text" style={{ width: '50%' }} />
+          <div className="skeleton" style={{ height: 38, borderRadius: 8, marginTop: 16 }} />
+        </div>
+      ))}
     </div>
   )
 }
