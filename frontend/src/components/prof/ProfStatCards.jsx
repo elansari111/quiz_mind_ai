@@ -28,7 +28,7 @@ export default function ProfStatCards({ quizzes = [], exams = [] }) {
   ]
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 32 }}>
+    <div className="stats-grid">
       {stats.map(s => (
         <div key={s.label} className="stat-card">
           <div className="stat-icon" style={{ background: s.color }}>

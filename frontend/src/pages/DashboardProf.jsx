@@ -16,7 +16,7 @@ import ProfQuizzesTab from '../components/prof/ProfQuizzesTab'
 import ProfExamsTab from '../components/prof/ProfExamsTab'
 import ProfAITab from '../components/prof/ProfAITab'
 import ProfStatCards from '../components/prof/ProfStatCards'
-import { BookOpen, ClipboardList, Brain, Plus } from 'lucide-react'
+import { BookOpen, ClipboardList, Brain, Plus, Menu } from 'lucide-react'
 
 const PAGE_TITLES = {
   live:    { title: 'Suivi en direct & classement', subtitle: 'Timer · Scores · WebSocket en temps réel' },
@@ -35,12 +35,21 @@ export default function DashboardProf() {
 
   return (
     <div className="app-layout">
+      <input type="checkbox" id="sidebar-toggle" className="sidebar-toggle-checkbox" />
+      <label htmlFor="sidebar-toggle" className="sidebar-backdrop"></label>
       <ProfSidebar
         user={user} tab={d.tab} setTab={d.setTab}
         exams={d.exams} logout={logout} navigate={navigate}
       />
 
       <main className="main-content">
+        <header className="mobile-header">
+          <label htmlFor="sidebar-toggle" className="menu-btn">
+            <Menu size={20} />
+          </label>
+          <span className="mobile-logo">🧠 QuizMind AI</span>
+          <div style={{ width: 24 }} />
+        </header>
         {/* ── Page Header ── */}
         <div className="page-header">
           <div>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import toast from 'react-hot-toast'
-import { BookOpen, Clock, LogOut, Play, ClipboardList, Trophy } from 'lucide-react'
+import { BookOpen, Clock, LogOut, Play, ClipboardList, Trophy, Menu } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { getAvailableQuizzes, startQuiz } from '../api/api'
 import api from '../api/axios'
@@ -81,8 +81,15 @@ export default function StudentDashboard() {
     }
   }
 
+  const closeMobileSidebar = () => {
+    const el = document.getElementById('sidebar-toggle')
+    if (el) el.checked = false
+  }
+
   return (
     <div className="app-layout">
+      <input type="checkbox" id="sidebar-toggle" className="sidebar-toggle-checkbox" />
+      <label htmlFor="sidebar-toggle" className="sidebar-backdrop"></label>
       <aside className="sidebar">
         <div className="sidebar-logo">🧠 QuizMind AI</div>
         <nav className="sidebar-nav">
@@ -92,10 +99,10 @@ export default function StudentDashboard() {
 
           <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 12px' }} />
 
-          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant/quizzes')}>
+          <button className="nav-item" onClick={() => { navigate('/dashboard-etudiant/quizzes'); closeMobileSidebar() }}>
             <BookOpen size={18} /> Quiz disponibles
           </button>
-          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant/exams')}>
+          <button className="nav-item" onClick={() => { navigate('/dashboard-etudiant/exams'); closeMobileSidebar() }}>
             <ClipboardList size={18} />
             Examens en cours
             {examsCount > 0 && (
@@ -105,7 +112,7 @@ export default function StudentDashboard() {
               </span>
             )}
           </button>
-          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant/history')}>
+          <button className="nav-item" onClick={() => { navigate('/dashboard-etudiant/history'); closeMobileSidebar() }}>
             <Trophy size={18} /> Mon historique
           </button>
         </nav>
@@ -120,6 +127,13 @@ export default function StudentDashboard() {
       </aside>
 
       <main className="main-content">
+        <header className="mobile-header">
+          <label htmlFor="sidebar-toggle" className="menu-btn">
+            <Menu size={20} />
+          </label>
+          <span className="mobile-logo">🧠 QuizMind AI</span>
+          <div style={{ width: 24 }} />
+        </header>
         <div className="page-header" style={{ marginBottom: 24 }}>
           <div>
             <h1 style={{ fontSize: 28, fontWeight: 700 }}>Quiz disponibles</h1>

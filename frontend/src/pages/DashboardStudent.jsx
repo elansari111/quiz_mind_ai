@@ -5,7 +5,7 @@ import api from '../api/axios'
 import { Client } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import toast from 'react-hot-toast'
-import { BookOpen, ClipboardList, Trophy, Clock, LogOut, CheckCircle, XCircle, Play } from 'lucide-react'
+import { BookOpen, ClipboardList, Trophy, Clock, LogOut, CheckCircle, XCircle, Play, Menu } from 'lucide-react'
 
 export default function DashboardStudent() {
   const { user, logout } = useAuth()
@@ -67,22 +67,29 @@ export default function DashboardStudent() {
     return 'var(--danger)'
   }
 
+  const closeMobileSidebar = () => {
+    const el = document.getElementById('sidebar-toggle')
+    if (el) el.checked = false
+  }
+
   return (
     <div className="app-layout">
+      <input type="checkbox" id="sidebar-toggle" className="sidebar-toggle-checkbox" />
+      <label htmlFor="sidebar-toggle" className="sidebar-backdrop"></label>
       {/* ── Sidebar ── */}
       <aside className="sidebar">
         <div className="sidebar-logo">🧠 QuizMind AI</div>
         <nav className="sidebar-nav">
-          <button type="button" className="nav-item" onClick={() => navigate('/student-dashboard')}>
+          <button type="button" className="nav-item" onClick={() => { navigate('/student-dashboard'); closeMobileSidebar() }}>
             <Play size={18} style={{ color: 'var(--primary)' }} /> Quiz éval (Live)
           </button>
 
           <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 12px' }} />
 
-          <button className={`nav-item ${tab==='quizzes'?'active':''}`} onClick={() => setTab('quizzes')}>
+          <button className={`nav-item ${tab==='quizzes'?'active':''}`} onClick={() => { setTab('quizzes'); closeMobileSidebar() }}>
             <BookOpen size={18} /> Quiz disponibles
           </button>
-          <button className={`nav-item ${tab==='exams'?'active':''}`} onClick={() => setTab('exams')}>
+          <button className={`nav-item ${tab==='exams'?'active':''}`} onClick={() => { setTab('exams'); closeMobileSidebar() }}>
             <ClipboardList size={18} />
             Examens en cours
             {exams.length > 0 && (
@@ -92,7 +99,7 @@ export default function DashboardStudent() {
               </span>
             )}
           </button>
-          <button className={`nav-item ${tab==='history'?'active':''}`} onClick={() => setTab('history')}>
+          <button className={`nav-item ${tab==='history'?'active':''}`} onClick={() => { setTab('history'); closeMobileSidebar() }}>
             <Trophy size={18} /> Mon historique
           </button>
         </nav>
@@ -108,6 +115,14 @@ export default function DashboardStudent() {
 
       {/* ── Main ── */}
       <main className="main-content">
+        <header className="mobile-header">
+          <label htmlFor="sidebar-toggle" className="menu-btn">
+            <Menu size={20} />
+          </label>
+          <span className="mobile-logo">🧠 QuizMind AI</span>
+          <div style={{ width: 24 }} />
+        </header>
+
         <div className="page-header">
           <div>
             <h1 className="page-title">
@@ -118,7 +133,7 @@ export default function DashboardStudent() {
         </div>
 
         {/* Stats */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16, marginBottom: 28 }}>
+        <div className="stats-grid">
           {[
             { icon: <BookOpen size={20} style={{ color: 'var(--primary)' }} />, label: 'Quiz passés', value: history.filter(s => s.quizId).length, color: 'rgba(108,99,255,0.15)' },
             { icon: <ClipboardList size={20} style={{ color: 'var(--secondary)' }} />, label: 'Examens passés', value: history.filter(s => s.examId).length, color: 'rgba(0,212,170,0.15)' },
