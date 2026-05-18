@@ -406,21 +406,47 @@ export default function DashboardProf() {
         <div className="sidebar-logo">🧠 QuizMind AI</div>
         <nav className="sidebar-nav">
           <button className={`nav-item ${tab==='live'?'active':''}`} onClick={() => setTab('live')}>
-            <Radio size={18} /> Suivi live & résultats
+            <Radio size={16} /> Suivi live
+            <span style={{ marginLeft:'auto', width:8, height:8, borderRadius:'50%',
+              background: 'var(--secondary)', boxShadow:'0 0 6px var(--secondary)', display:'inline-block',
+              animation:'pulse-opacity 1.8s ease-in-out infinite' }} />
           </button>
           <button className={`nav-item ${tab==='quizzes'?'active':''}`} onClick={() => setTab('quizzes')}>
-            <BookOpen size={18} /> Quiz classiques
+            <BookOpen size={16} /> Quiz classiques
           </button>
           <button className={`nav-item ${tab==='exams'?'active':''}`} onClick={() => setTab('exams')}>
-            <ClipboardList size={18} /> Examens
+            <ClipboardList size={16} /> Examens
+            {exams.filter(e => e.statut==='ACTIVE'||e.statut==='LOBBY').length > 0 && (
+              <span style={{ marginLeft:'auto', background:'var(--danger)', color:'#fff',
+                borderRadius:99, fontSize:10, padding:'1px 6px', fontWeight:700 }}>
+                {exams.filter(e => e.statut==='ACTIVE'||e.statut==='LOBBY').length}
+              </span>
+            )}
           </button>
           <button className={`nav-item ${tab==='ai'?'active':''}`} onClick={() => setTab('ai')}>
-            <Brain size={18} /> IA Générateur
+            <Brain size={16} /> IA Générateur
           </button>
         </nav>
-        <div style={{ padding: '0 12px' }}>
-          <button className="nav-item" onClick={() => { logout(); navigate('/login') }}>
-            <LogOut size={18} /> Déconnexion
+        <div style={{ borderTop:'1px solid var(--border)', padding:'14px 10px' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:10, padding:'8px 10px',
+            borderRadius:'var(--radius)', background:'var(--bg-hover)', marginBottom:6 }}>
+            <div style={{ width:32, height:32, borderRadius:'50%', background:'var(--primary-dim)',
+              display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+              <span style={{ fontSize:13, fontWeight:700, color:'var(--primary-light)' }}>
+                {user?.firstName?.[0]}{user?.lastName?.[0]}
+              </span>
+            </div>
+            <div style={{ overflow:'hidden' }}>
+              <p style={{ fontSize:12, fontWeight:600, color:'var(--text)', lineHeight:1.2,
+                overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+                {user?.firstName} {user?.lastName}
+              </p>
+              <p style={{ fontSize:11, color:'var(--text-muted)' }}>Professeur</p>
+            </div>
+          </div>
+          <button className="nav-item" style={{ color:'var(--text-muted)' }}
+            onClick={() => { logout(); navigate('/login') }}>
+            <LogOut size={15} /> Déconnexion
           </button>
         </div>
       </aside>
@@ -457,15 +483,24 @@ export default function DashboardProf() {
         {tab === 'live' && <TeacherDashboard embedded />}
 
         {tab !== 'live' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16, marginBottom: 28 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:16, marginBottom:32 }}>
           {[
-            { icon: <BookOpen size={20} style={{ color: 'var(--primary)' }} />, label: 'Quiz créés', value: quizzes.length, color: 'rgba(108,99,255,0.15)' },
-            { icon: <ClipboardList size={20} style={{ color: 'var(--secondary)' }} />, label: 'Examens', value: exams.length, color: 'rgba(0,212,170,0.15)' },
-            { icon: <Activity size={20} style={{ color: 'var(--warning)' }} />, label: 'Actifs', value: exams.filter(e => e.statut==='ACTIVE' || e.statut==='LOBBY').length, color: 'rgba(255,184,48,0.15)' },
+            { icon:<BookOpen size={22}/>, label:'Quiz créés', value:quizzes.length,
+              color:'rgba(108,99,255,0.15)', accent:'var(--primary-light)' },
+            { icon:<ClipboardList size={22}/>, label:'Examens total', value:exams.length,
+              color:'rgba(0,212,170,0.15)', accent:'var(--secondary)' },
+            { icon:<Activity size={22}/>, label:'Sessions actives',
+              value:exams.filter(e=>e.statut==='ACTIVE'||e.statut==='LOBBY').length,
+              color:'rgba(245,158,11,0.15)', accent:'var(--warning)' },
           ].map(s => (
             <div key={s.label} className="stat-card">
-              <div className="stat-icon" style={{ background: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{s.icon}</div>
-              <div><div className="stat-value">{s.value}</div><div className="stat-label">{s.label}</div></div>
+              <div className="stat-icon" style={{ background:s.color }}>
+                <span style={{ color:s.accent, display:'flex' }}>{s.icon}</span>
+              </div>
+              <div>
+                <div className="stat-value" style={{ color:s.accent }}>{s.value}</div>
+                <div className="stat-label">{s.label}</div>
+              </div>
             </div>
           ))}
         </div>
@@ -610,22 +645,42 @@ export default function DashboardProf() {
 
         {/* ── Tab: IA ── */}
         {tab === 'ai' && (
-          <div style={{ marginBottom: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={reviewLastGeneration}>
-              <Eye size={14} /> Revoir la dernière génération IA
-            </button>
-            {aiResult && (
-              <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }}
-                onClick={() => { setAiResult(null); sessionStorage.removeItem(AI_RESULT_STORAGE_KEY) }}>
-                <Trash2 size={14} /> Effacer
+          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between',
+            background:'var(--bg-card)', border:'1px solid var(--border)', borderRadius:'var(--radius)',
+            padding:'12px 16px', marginBottom:20 }}>
+            <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+              <div style={{ width:36, height:36, borderRadius:10, background:'var(--primary-dim)',
+                display:'flex', alignItems:'center', justifyContent:'center' }}>
+                <Brain size={18} color="var(--primary-light)" />
+              </div>
+              <div>
+                <p style={{ fontSize:14, fontWeight:600 }}>Génération par Intelligence Artificielle</p>
+                <p style={{ fontSize:12, color:'var(--text-muted)' }}>Générez des questions depuis un PDF ou un texte</p>
+              </div>
+            </div>
+            <div style={{ display:'flex', gap:8 }}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={reviewLastGeneration}>
+                <Eye size={13} /> Revoir
               </button>
-            )}
+              {aiResult && (
+                <button type="button" className="btn btn-ghost btn-sm" style={{ color:'var(--danger)' }}
+                  onClick={() => { setAiResult(null); sessionStorage.removeItem(AI_RESULT_STORAGE_KEY) }}>
+                  <Trash2 size={13} /> Effacer
+                </button>
+              )}
+            </div>
           </div>
         )}
         {tab === 'ai' && (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
             <div className="card">
-              <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>⚙️ Configuration</h2>
+              <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:20 }}>
+                <div style={{ width:32,height:32,borderRadius:8,background:'var(--bg-hover)',
+                  display:'flex',alignItems:'center',justifyContent:'center' }}>
+                  <Brain size={16} color="var(--primary-light)" />
+                </div>
+                <h2 style={{ fontSize:16, fontWeight:700 }}>Configuration</h2>
+              </div>
               <form onSubmit={generateAI}>
                 <div className="form-group">
                   <label className="form-label">Type de questions</label>
@@ -672,7 +727,13 @@ export default function DashboardProf() {
             </div>
 
             <div className="card">
-              <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📋 Questions générées</h2>
+              <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:20 }}>
+                <div style={{ width:32,height:32,borderRadius:8,background:'var(--secondary-dim)',
+                  display:'flex',alignItems:'center',justifyContent:'center' }}>
+                  <ClipboardList size={16} color="var(--secondary)" />
+                </div>
+                <h2 style={{ fontSize:16, fontWeight:700 }}>Questions générées</h2>
+              </div>
               {!aiResult && <p className="text-muted text-center" style={{ marginTop: 40 }}>
                 Les questions générées apparaîtront ici...
               </p>}
@@ -751,18 +812,27 @@ export default function DashboardProf() {
 
       {/* ── Modal Création Quiz ── */}
       {showQuizModal && (
-        <div style={modalOverlay}>
-          <div className="card" style={{ width: 480, maxWidth: '90vw' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📝 Nouveau Quiz</h2>
+        <div style={modalOverlay} onClick={() => setShowQuizModal(false)}>
+          <div className="modal-box" onClick={e => e.stopPropagation()}>
+            <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:24 }}>
+              <div style={{ width:36,height:36,borderRadius:10,background:'var(--primary-dim)',
+                display:'flex',alignItems:'center',justifyContent:'center' }}>
+                <BookOpen size={18} color="var(--primary-light)" />
+              </div>
+              <div>
+                <h2 style={{ fontSize:17, fontWeight:700, lineHeight:1.2 }}>Nouveau Quiz</h2>
+                <p style={{ fontSize:12, color:'var(--text-muted)' }}>Créer un quiz classique</p>
+              </div>
+            </div>
             <form onSubmit={createQuiz}>
               <div className="form-group">
                 <label className="form-label">Titre</label>
-                <input type="text" className="form-input" required
+                <input type="text" className="form-input" required placeholder="Ex. Introduction à la POO"
                   value={newQuiz.title} onChange={e => setNewQuiz({ ...newQuiz, title: e.target.value })} />
               </div>
               <div className="form-group">
                 <label className="form-label">Description</label>
-                <textarea className="form-textarea"
+                <textarea className="form-textarea" placeholder="Description optionnelle..."
                   value={newQuiz.description} onChange={e => setNewQuiz({ ...newQuiz, description: e.target.value })} />
               </div>
               <div className="form-group">
@@ -770,8 +840,8 @@ export default function DashboardProf() {
                 <input type="number" className="form-input" min={5}
                   value={newQuiz.durationMinutes} onChange={e => setNewQuiz({ ...newQuiz, durationMinutes: +e.target.value })} />
               </div>
-              <div className="flex gap-2" style={{ marginTop: 16 }}>
-                <button type="submit" className="btn btn-primary">Créer</button>
+              <div className="flex gap-2" style={{ marginTop:20 }}>
+                <button type="submit" className="btn btn-primary"><Plus size={15}/> Créer le quiz</button>
                 <button type="button" className="btn btn-ghost" onClick={() => setShowQuizModal(false)}>Annuler</button>
               </div>
             </form>
@@ -781,9 +851,18 @@ export default function DashboardProf() {
 
       {/* ── Modal Création Exam ── */}
       {showExamModal && (
-        <div style={modalOverlay}>
-          <div className="card" style={{ width: 520, maxWidth: '90vw' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📋 Nouvel Examen</h2>
+        <div style={modalOverlay} onClick={() => setShowExamModal(false)}>
+          <div className="modal-box" style={{ maxWidth:520 }} onClick={e => e.stopPropagation()}>
+            <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:24 }}>
+              <div style={{ width:36,height:36,borderRadius:10,background:'var(--secondary-dim)',
+                display:'flex',alignItems:'center',justifyContent:'center' }}>
+                <ClipboardList size={18} color="var(--secondary)" />
+              </div>
+              <div>
+                <h2 style={{ fontSize:17, fontWeight:700, lineHeight:1.2 }}>Nouvel Examen</h2>
+                <p style={{ fontSize:12, color:'var(--text-muted)' }}>Créer un examen surveillé</p>
+              </div>
+            </div>
             <form onSubmit={createExam}>
               <div className="form-group">
                 <label className="form-label">Titre</label>
@@ -795,7 +874,7 @@ export default function DashboardProf() {
                 <textarea className="form-textarea"
                   value={newExam.description} onChange={e => setNewExam({ ...newExam, description: e.target.value })} />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
                 <div className="form-group">
                   <label className="form-label">Date début</label>
                   <input type="datetime-local" className="form-input"
@@ -812,8 +891,8 @@ export default function DashboardProf() {
                 <input type="number" className="form-input" min={10}
                   value={newExam.durationMinutes} onChange={e => setNewExam({ ...newExam, durationMinutes: +e.target.value })} />
               </div>
-              <div className="flex gap-2" style={{ marginTop: 16 }}>
-                <button type="submit" className="btn btn-primary">Créer</button>
+              <div className="flex gap-2" style={{ marginTop:20 }}>
+                <button type="submit" className="btn btn-primary"><Plus size={15}/> Créer l'examen</button>
                 <button type="button" className="btn btn-ghost" onClick={() => setShowExamModal(false)}>Annuler</button>
               </div>
             </form>
@@ -822,9 +901,9 @@ export default function DashboardProf() {
       )}
 
       {showImportExamModal && (
-        <div style={modalOverlay}>
-          <div className="card" style={{ width: 480, maxWidth: '90vw' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📋 Créer un examen avec ces questions</h2>
+        <div style={modalOverlay} onClick={() => setShowImportExamModal(false)}>
+          <div className="modal-box" onClick={e => e.stopPropagation()}>
+            <h2 style={{ fontSize:17, fontWeight:700, marginBottom:20 }}>Créer un examen avec ces questions</h2>
             <form onSubmit={createExamAndImport}>
               <div className="form-group">
                 <label className="form-label">Titre de l'examen</label>
@@ -868,9 +947,9 @@ export default function DashboardProf() {
 
       {/* ── Modal Import IA → Quiz ── */}
       {showImportModal && (
-        <div style={modalOverlay}>
-          <div className="card" style={{ width: 480, maxWidth: '90vw' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📝 Créer un quiz avec ces questions</h2>
+        <div style={modalOverlay} onClick={() => setShowImportModal(false)}>
+          <div className="modal-box" onClick={e => e.stopPropagation()}>
+            <h2 style={{ fontSize:17, fontWeight:700, marginBottom:20 }}>Créer un quiz avec ces questions</h2>
             <form onSubmit={createQuizAndImport}>
               <div className="form-group">
                 <label className="form-label">Titre du quiz</label>
@@ -893,9 +972,9 @@ export default function DashboardProf() {
 
       {/* ── Modal Import depuis Quiz → Exam ── */}
       {showImportFromQuizModal && (
-        <div style={modalOverlay}>
-          <div className="card" style={{ width: 440, maxWidth: '90vw' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📥 Importer depuis un quiz</h2>
+        <div style={modalOverlay} onClick={() => setShowImportFromQuizModal(false)}>
+          <div className="modal-box" style={{ maxWidth:440 }} onClick={e => e.stopPropagation()}>
+            <h2 style={{ fontSize:17, fontWeight:700, marginBottom:20 }}>Importer depuis un quiz</h2>
             <div className="form-group">
               <label className="form-label">Choisir le quiz source</label>
               <select className="form-select" value={selectedQuizId} onChange={e => setSelectedQuizId(e.target.value)}>
@@ -917,9 +996,9 @@ export default function DashboardProf() {
 
       {/* ── Modal Export depuis Quiz → Exam ── */}
       {showExportToExamModal && (
-        <div style={modalOverlay}>
-          <div className="card" style={{ width: 440, maxWidth: '90vw' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>📤 Exporter vers un examen</h2>
+        <div style={modalOverlay} onClick={() => setShowExportToExamModal(false)}>
+          <div className="modal-box" style={{ maxWidth:440 }} onClick={e => e.stopPropagation()}>
+            <h2 style={{ fontSize:17, fontWeight:700, marginBottom:20 }}>Exporter vers un examen</h2>
             <div className="form-group">
               <label className="form-label">Choisir l'examen cible</label>
               <select className="form-select" value={selectedExamIdForExport} onChange={e => setSelectedExamIdForExport(e.target.value)}>
@@ -1024,6 +1103,9 @@ function ResultsModal({ modal, loading, onClose }) {
 }
 
 const modalOverlay = {
-  position:'fixed', inset:0, background:'rgba(0,0,0,0.7)',
+  position:'fixed', inset:0,
+  background:'rgba(0,0,0,0.72)',
+  backdropFilter:'blur(6px)',
+  WebkitBackdropFilter:'blur(6px)',
   display:'flex', alignItems:'center', justifyContent:'center', zIndex:999
 }
