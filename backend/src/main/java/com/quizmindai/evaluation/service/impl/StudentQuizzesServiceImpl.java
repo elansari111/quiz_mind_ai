@@ -65,6 +65,9 @@ public class StudentQuizzesServiceImpl implements StudentQuizzesService {
         dto.setDateDebut(tentative.getDateDebut());
         dto.setDureeMinutes(quiz.getDureeMinutes());
         dto.setDeadline(tentative.getDateDebut().plusMinutes(quiz.getDureeMinutes()));
+        long elapsedSeconds = java.time.Duration.between(tentative.getDateDebut(), LocalDateTime.now()).getSeconds();
+        long totalSeconds = quiz.getDureeMinutes() * 60L;
+        dto.setTimeLeftSeconds(Math.max(0L, totalSeconds - elapsedSeconds));
         dto.setQuestions(questionRepository.findByQuiz_IdOrderByIdAsc(quiz.getId()).stream()
                 .map(this::toQuestionForStudent)
                 .collect(Collectors.toList()));

@@ -79,11 +79,21 @@ export default function QuizPlayer() {
 
   submitRef.current = doSubmit
 
-  const initialSecs = meta?.deadline
-    ? Math.max(0, Math.floor((new Date(meta.deadline).getTime() - Date.now()) / 1000))
-    : meta?.dureeMinutes
-      ? meta.dureeMinutes * 60
-      : null
+  const getInitialSeconds = () => {
+    if (!meta) return null
+    if (meta.timeLeftSeconds !== undefined && meta.timeLeftSeconds !== null) {
+      return meta.timeLeftSeconds
+    }
+    if (meta.deadline) {
+      const parsedDeadline = Array.isArray(meta.deadline)
+        ? new Date(meta.deadline[0], meta.deadline[1] - 1, meta.deadline[2], meta.deadline[3] || 0, meta.deadline[4] || 0, meta.deadline[5] || 0).getTime()
+        : new Date(meta.deadline).getTime();
+      return isNaN(parsedDeadline) ? 0 : Math.max(0, Math.floor((parsedDeadline - Date.now()) / 1000));
+    }
+    return meta.dureeMinutes ? meta.dureeMinutes * 60 : null
+  }
+
+  const initialSecs = getInitialSeconds()
 
   const { secondsLeft, syncFromServer } = useCountdownTimer(
     initialSecs != null ? timerStorageKey : null,
@@ -93,7 +103,10 @@ export default function QuizPlayer() {
 
   useEffect(() => {
     if (meta?.deadline) {
-      const left = Math.max(0, Math.floor((new Date(meta.deadline).getTime() - Date.now()) / 1000))
+      const parsedDeadline = Array.isArray(meta.deadline)
+        ? new Date(meta.deadline[0], meta.deadline[1] - 1, meta.deadline[2], meta.deadline[3] || 0, meta.deadline[4] || 0, meta.deadline[5] || 0).getTime()
+        : new Date(meta.deadline).getTime();
+      const left = isNaN(parsedDeadline) ? 0 : Math.max(0, Math.floor((parsedDeadline - Date.now()) / 1000));
       syncFromServer(left)
     }
   }, [meta?.deadline, syncFromServer])
@@ -128,7 +141,17 @@ export default function QuizPlayer() {
         const stored = localStorage.getItem(answersKey(tentativeId))
         if (stored) setAnswers(JSON.parse(stored))
 
-        const left = Math.max(0, Math.floor((new Date(data.deadline).getTime() - Date.now()) / 1000))
+        let left = data.timeLeftSeconds !== undefined && data.timeLeftSeconds !== null 
+          ? data.timeLeftSeconds 
+          : 0;
+
+        if (data.timeLeftSeconds === undefined || data.timeLeftSeconds === null) {
+          const parsedDeadline = Array.isArray(data.deadline)
+            ? new Date(data.deadline[0], data.deadline[1] - 1, data.deadline[2], data.deadline[3] || 0, data.deadline[4] || 0, data.deadline[5] || 0).getTime()
+            : new Date(data.deadline).getTime();
+          left = isNaN(parsedDeadline) ? 0 : Math.max(0, Math.floor((parsedDeadline - Date.now()) / 1000));
+        }
+
         syncFromServer(left)
       } catch {
         toast.error('Impossible de charger le quiz')
