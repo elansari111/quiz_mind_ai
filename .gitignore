@@ -19,7 +19,7 @@ target/
 *.ear
 *.zip
 *.tar.gz
-
+docs
 # IDE & Editors
 ### Eclipse / STS ###
 .apt_generated

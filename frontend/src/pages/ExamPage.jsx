@@ -257,7 +257,7 @@ export default function ExamPage() {
       <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
         <div className="card text-center" style={{ maxWidth: 500, width: '100%', padding: '40px 32px', boxShadow: 'var(--shadow)', border: '1px solid var(--border)', background: 'var(--bg-card)' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 80, height: 80, borderRadius: '50%', background: 'rgba(108,99,255,0.15)', marginBottom: 24 }}>
-            <span style={{ fontSize: 40, animation: 'pulse 2s infinite' }}>⏳</span>
+            <Clock size={40} style={{ color: 'var(--primary)', animation: 'pulse 1.5s infinite' }} />
           </div>
           <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 12 }}>Salle d'attente</h1>
           <h2 style={{ fontSize: 18, color: 'var(--primary)', fontWeight: 600, marginBottom: 16 }}>{exam.title}</h2>

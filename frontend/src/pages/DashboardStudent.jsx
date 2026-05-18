@@ -115,14 +115,14 @@ export default function DashboardStudent() {
         {/* Stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16, marginBottom: 28 }}>
           {[
-            { icon: '📝', label: 'Quiz passés', value: history.filter(s => s.quizId).length, color: 'rgba(108,99,255,0.15)' },
-            { icon: '📋', label: 'Examens passés', value: history.filter(s => s.examId).length, color: 'rgba(0,212,170,0.15)' },
-            { icon: '⭐', label: 'Meilleur score', value: history.length > 0
+            { icon: <BookOpen size={20} style={{ color: 'var(--primary)' }} />, label: 'Quiz passés', value: history.filter(s => s.quizId).length, color: 'rgba(108,99,255,0.15)' },
+            { icon: <ClipboardList size={20} style={{ color: 'var(--secondary)' }} />, label: 'Examens passés', value: history.filter(s => s.examId).length, color: 'rgba(0,212,170,0.15)' },
+            { icon: <Trophy size={20} style={{ color: 'var(--warning)' }} />, label: 'Meilleur score', value: history.length > 0
                 ? Math.max(...history.map(s => s.percentageScore || 0)).toFixed(0) + '%' : '–',
               color: 'rgba(255,184,48,0.15)' },
           ].map(s => (
             <div key={s.label} className="stat-card">
-              <div className="stat-icon" style={{ background: s.color }}>{s.icon}</div>
+              <div className="stat-icon" style={{ background: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{s.icon}</div>
               <div><div className="stat-value">{s.value}</div><div className="stat-label">{s.label}</div></div>
             </div>
           ))}
@@ -159,7 +159,9 @@ export default function DashboardStudent() {
           <div>
             {exams.length === 0 ? (
               <div className="card text-center" style={{ padding: 60 }}>
-                <p style={{ fontSize: 48, marginBottom: 16 }}>⏰</p>
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+                  <Clock size={48} style={{ color: 'var(--text-muted)', animation: 'pulse 1.5s infinite' }} />
+                </div>
                 <p className="text-muted">Aucun examen en cours pour le moment.</p>
                 <p className="text-muted" style={{ fontSize: 13, marginTop: 8 }}>
                   Vous serez notifié automatiquement quand votre professeur lance un examen.
