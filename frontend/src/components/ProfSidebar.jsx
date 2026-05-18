@@ -10,6 +10,11 @@ const NAV_ITEMS = [
 export default function ProfSidebar({ user, tab, setTab, exams, logout, navigate }) {
   const activeExams = exams.filter(e => e.statut === 'ACTIVE' || e.statut === 'LOBBY').length
 
+  const closeMobileSidebar = () => {
+    const el = document.getElementById('sidebar-toggle')
+    if (el) el.checked = false
+  }
+
   return (
     <aside className="sidebar">
       <div className="sidebar-logo">🧠 QuizMind AI</div>
@@ -19,7 +24,7 @@ export default function ProfSidebar({ user, tab, setTab, exams, logout, navigate
           <button
             key={id}
             className={`nav-item ${tab === id ? 'active' : ''}`}
-            onClick={() => setTab(id)}
+            onClick={() => { setTab(id); closeMobileSidebar(); }}
           >
             <Icon size={16} />
             {label}
@@ -72,7 +77,7 @@ export default function ProfSidebar({ user, tab, setTab, exams, logout, navigate
         <button
           className="nav-item"
           style={{ color: 'var(--text-muted)' }}
-          onClick={() => { logout(); navigate('/login') }}
+          onClick={() => { closeMobileSidebar(); logout(); navigate('/login'); }}
         >
           <LogOut size={15} /> Déconnexion
         </button>
