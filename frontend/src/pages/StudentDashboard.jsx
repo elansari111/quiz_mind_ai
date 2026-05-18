@@ -92,10 +92,10 @@ export default function StudentDashboard() {
 
           <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 12px' }} />
 
-          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant?tab=quizzes')}>
+          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant/quizzes')}>
             <BookOpen size={18} /> Quiz disponibles
           </button>
-          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant?tab=exams')}>
+          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant/exams')}>
             <ClipboardList size={18} />
             Examens en cours
             {examsCount > 0 && (
@@ -105,7 +105,7 @@ export default function StudentDashboard() {
               </span>
             )}
           </button>
-          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant?tab=history')}>
+          <button className="nav-item" onClick={() => navigate('/dashboard-etudiant/history')}>
             <Trophy size={18} /> Mon historique
           </button>
         </nav>

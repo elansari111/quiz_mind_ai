@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import api from '../api/axios'
 import { Client } from '@stomp/stompjs'
@@ -10,18 +10,14 @@ import { BookOpen, ClipboardList, Trophy, Clock, LogOut, CheckCircle, XCircle, P
 export default function DashboardStudent() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const queryTab = searchParams.get('tab')
-  const [tab, setTab]             = useState(queryTab || 'quizzes')
+  const { activeTab } = useParams()
+  const tab             = activeTab || 'quizzes'
+  const setTab = (newTab) => navigate(`/dashboard-etudiant/${newTab}`)
   const [quizzes, setQuizzes]     = useState([])
   const [exams, setExams]         = useState([])
   const [history, setHistory]     = useState([])
   const [loading, setLoading]     = useState(true)
   const [activeExam, setActiveExam] = useState(null)  // examen en cours via WS
-
-  useEffect(() => {
-    if (queryTab) setTab(queryTab)
-  }, [queryTab])
   const stompRef = useRef(null)
 
   useEffect(() => { loadData(); connectWebSocket() }, [])
@@ -83,10 +79,10 @@ export default function DashboardStudent() {
 
           <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 12px' }} />
 
-          <button className={`nav-item ${tab==='quizzes'?'active':''}`} onClick={() => { setTab('quizzes'); setSearchParams({ tab: 'quizzes' }) }}>
+          <button className={`nav-item ${tab==='quizzes'?'active':''}`} onClick={() => setTab('quizzes')}>
             <BookOpen size={18} /> Quiz disponibles
           </button>
-          <button className={`nav-item ${tab==='exams'?'active':''}`} onClick={() => { setTab('exams'); setSearchParams({ tab: 'exams' }) }}>
+          <button className={`nav-item ${tab==='exams'?'active':''}`} onClick={() => setTab('exams')}>
             <ClipboardList size={18} />
             Examens en cours
             {exams.length > 0 && (
@@ -96,7 +92,7 @@ export default function DashboardStudent() {
               </span>
             )}
           </button>
-          <button className={`nav-item ${tab==='history'?'active':''}`} onClick={() => { setTab('history'); setSearchParams({ tab: 'history' }) }}>
+          <button className={`nav-item ${tab==='history'?'active':''}`} onClick={() => setTab('history')}>
             <Trophy size={18} /> Mon historique
           </button>
         </nav>

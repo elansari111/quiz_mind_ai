@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList, Brain } from 'lucide-react'
+import { BookOpen, ClipboardList, Brain, Trash2 } from 'lucide-react'
 
 /** Reusable icon-badge pill for modal headers */
 function ModalIconHeader({ Icon, color, title, subtitle }) {
@@ -226,6 +226,34 @@ export function ExportToExamModal({ exams, selectedExamIdForExport, setSelectedE
             {importing ? 'Exportation...' : 'Exporter'}
           </button>
           <button className="btn btn-ghost" onClick={onClose}>Annuler</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Delete Confirmation Modal ─────────────────────────
+export function DeleteConfirmModal({ title, type, onConfirm, onClose, deleting }) {
+  const isExam = type === 'exam'
+  return (
+    <div style={overlay} onClick={onClose}>
+      <div className="modal-box" style={{ maxWidth: 440 }} onClick={e => e.stopPropagation()}>
+        <ModalIconHeader
+          Icon={Trash2} color="rgba(255, 77, 109, 0.15)"
+          title={isExam ? "Supprimer l'examen" : "Supprimer le quiz"}
+          subtitle="Cette action est définitive."
+        />
+        <div style={{ marginBottom: 20, fontSize: 14, color: 'var(--text-muted)', lineHeight: '1.6' }}>
+          Êtes-vous sûr de vouloir supprimer {isExam ? "l'examen" : "le quiz"} <strong style={{ color: 'var(--text)' }}>{title}</strong> ?
+          Toutes les questions et données associées seront supprimées définitivement.
+        </div>
+        <div className="flex gap-2" style={{ marginTop: 20 }}>
+          <button className="btn btn-danger" onClick={onConfirm} disabled={deleting}>
+            {deleting ? 'Suppression en cours...' : 'Confirmer la suppression'}
+          </button>
+          <button className="btn btn-ghost" onClick={onClose} disabled={deleting}>
+            Annuler
+          </button>
         </div>
       </div>
     </div>

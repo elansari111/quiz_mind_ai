@@ -32,7 +32,8 @@ function AppRoutes() {
         <PrivateRoute role="ROLE_PROF"><DashboardProf /></PrivateRoute>
       }/>
 
-      <Route path="/dashboard-etudiant" element={
+      <Route path="/dashboard-etudiant" element={<Navigate to="/dashboard-etudiant/quizzes" replace />} />
+      <Route path="/dashboard-etudiant/:activeTab" element={
         <PrivateRoute role="ROLE_ETUDIANT"><DashboardStudent /></PrivateRoute>
       }/>
 

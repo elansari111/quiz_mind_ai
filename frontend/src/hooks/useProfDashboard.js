@@ -68,6 +68,8 @@ export function useProfDashboard() {
   const [selectedQuizIdForExport, setSelectedQuizIdForExport] = useState(null)
   const [selectedExamIdForExport, setSelectedExamIdForExport] = useState('')
   const [importing,          setImporting]          = useState(false)
+  const [deleteTarget,       setDeleteTarget]       = useState(null)
+  const [deleting,           setDeleting]           = useState(false)
 
   // ── Detail / live monitor / results ───────────────────
   const [viewDetail,     setViewDetail]     = useState(null)
@@ -117,13 +119,8 @@ export function useProfDashboard() {
     } catch { toast.error('Erreur création quiz') }
   }
 
-  const handleDeleteQuiz = async (id) => {
-    if (!confirm('Supprimer ce quiz ?')) return
-    try {
-      await apiDeleteQuiz(id)
-      toast.success('Quiz supprimé')
-      loadData()
-    } catch { toast.error('Erreur suppression quiz') }
+  const triggerDeleteQuiz = (quiz) => {
+    setDeleteTarget({ type: 'quiz', id: quiz.id, title: quiz.title })
   }
 
   // ── Exam actions ──────────────────────────────────────
@@ -137,13 +134,28 @@ export function useProfDashboard() {
     } catch { toast.error('Erreur création examen') }
   }
 
-  const handleDeleteExam = async (id) => {
-    if (!confirm('Supprimer cet examen ?')) return
+  const triggerDeleteExam = (exam) => {
+    setDeleteTarget({ type: 'exam', id: exam.id, title: exam.title })
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
     try {
-      await apiDeleteExam(id)
-      toast.success('Examen supprimé')
+      if (deleteTarget.type === 'quiz') {
+        await apiDeleteQuiz(deleteTarget.id)
+        toast.success('Quiz supprimé')
+      } else {
+        await apiDeleteExam(deleteTarget.id)
+        toast.success('Examen supprimé')
+      }
+      setDeleteTarget(null)
       loadData()
-    } catch { toast.error("Erreur lors de la suppression de l'examen") }
+    } catch {
+      toast.error(deleteTarget.type === 'quiz' ? 'Erreur suppression quiz' : "Erreur lors de la suppression de l'examen")
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const handleOpenLobby = async (id) => {
@@ -344,10 +356,11 @@ export function useProfDashboard() {
     selectedExamIdForExport, setSelectedExamIdForExport,
     importing, viewDetail, setViewDetail,
     liveExam, setLiveExam, resultsModal, setResultsModal, resultsLoading,
+    deleteTarget, setDeleteTarget, deleting,
     // actions
     loadData,
-    handleCreateQuiz, handleDeleteQuiz,
-    handleCreateExam, handleDeleteExam,
+    handleCreateQuiz, triggerDeleteQuiz,
+    handleCreateExam, triggerDeleteExam, handleConfirmDelete,
     handleOpenLobby, handleStartExam, handleFinishExam,
     handleViewQuestions,
     handleOpenQuizResults, handleOpenExamResults,

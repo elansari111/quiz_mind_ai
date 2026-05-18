@@ -6,6 +6,7 @@ import {
   QuizModal, ExamModal,
   ImportQuizModal, ImportExamModal,
   ImportFromQuizModal, ExportToExamModal,
+  DeleteConfirmModal,
 } from '../components/ProfModals'
 import TeacherDashboard from './TeacherDashboard'
 import QuestionsPreview from '../components/QuestionsPreview'
@@ -72,7 +73,7 @@ export default function DashboardProf() {
             onView={(q) => d.handleViewQuestions('quiz', q.id, q.title)}
             onExport={(q) => { d.setSelectedQuizIdForExport(q.id); d.openModal('exportToExam') }}
             onAI={(q) => { d.setAiTarget({ type: 'quiz', id: q.id }); d.setTab('ai') }}
-            onDelete={(q) => d.handleDeleteQuiz(q.id)}
+            onDelete={(q) => d.triggerDeleteQuiz(q)}
           />
         )}
 
@@ -84,7 +85,7 @@ export default function DashboardProf() {
             onView={(ex) => d.handleViewQuestions('exam', ex.id, ex.title)}
             onImport={(ex) => { d.setSelectedExamId(ex.id); d.openModal('importFromQuiz') }}
             onAI={(ex) => { d.setAiTarget({ type: 'exam', id: ex.id }); d.setTab('ai') }}
-            onDelete={(ex) => d.handleDeleteExam(ex.id)}
+            onDelete={(ex) => d.triggerDeleteExam(ex)}
             onOpenLobby={(ex) => d.handleOpenLobby(ex.id)}
             onStart={(ex) => d.handleStartExam(ex.id)}
             onFollow={(ex) => d.setLiveExam(ex)}
@@ -184,6 +185,16 @@ export default function DashboardProf() {
           exams={d.exams} selectedExamIdForExport={d.selectedExamIdForExport}
           setSelectedExamIdForExport={d.setSelectedExamIdForExport}
           onExport={d.handleExportToExam} onClose={() => d.closeModal('exportToExam')} importing={d.importing}
+        />
+      )}
+
+      {d.deleteTarget && (
+        <DeleteConfirmModal
+          title={d.deleteTarget.title}
+          type={d.deleteTarget.type}
+          deleting={d.deleting}
+          onConfirm={d.handleConfirmDelete}
+          onClose={() => d.setDeleteTarget(null)}
         />
       )}
     </div>
