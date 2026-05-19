@@ -25,6 +25,7 @@ export default function ExamPage() {
   const [examEnded, setExamEnded] = useState(false)
   const [submissionId, setSubmissionId] = useState(null)
   const [leaderboard, setLeaderboard] = useState([])
+  const [violationCount, setViolationCount] = useState(0)
 
   const stompRef    = useRef(null)
   const submitRef   = useRef(null)
@@ -165,6 +166,78 @@ export default function ExamPage() {
     stompRef.current = client
   }
 
+  const triggerCheatWarning = (type) => {
+    setViolationCount(prev => {
+      const next = prev + 1
+      
+      let FrenchMsg = "⚠️ Action non autorisée ! Tentative d'infraction enregistrée."
+      if (type === 'TAB_SWITCH' || type === 'WINDOW_BLUR') {
+        FrenchMsg = "⚠️ Sortie de page non autorisée ! Votre professeur a été averti."
+      } else if (type === 'RIGHT_CLICK') {
+        FrenchMsg = "⚠️ Le clic droit est désactivé pendant l'épreuve."
+      } else if (type === 'F12_DEVTOOLS' || type === 'SHORTCUT_DEVTOOLS') {
+        FrenchMsg = "⚠️ L'ouverture de la console développeur est interdite."
+      }
+      toast.error(FrenchMsg, { duration: 4000 })
+
+      if (stompRef.current?.connected) {
+        stompRef.current.publish({
+          destination: `/topic/exam/${id}`,
+          body: JSON.stringify({
+            event: 'STUDENT_CHEAT_ATTEMPT',
+            studentName: `${user?.firstName} ${user?.lastName}`,
+            cheatType: type,
+            timestamp: new Date().toISOString()
+          })
+        })
+      }
+      return next
+    })
+  }
+
+  useEffect(() => {
+    if (isQuiz || !exam || exam.statut !== 'ACTIVE' || submitted) return undefined
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        triggerCheatWarning('TAB_SWITCH')
+      }
+    }
+
+    const handleWindowBlur = () => {
+      triggerCheatWarning('WINDOW_BLUR')
+    }
+
+    const handleContextMenu = (e) => {
+      e.preventDefault()
+      triggerCheatWarning('RIGHT_CLICK')
+    }
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'F12') {
+        e.preventDefault()
+        triggerCheatWarning('F12_DEVTOOLS')
+        return
+      }
+      if (e.ctrlKey && (e.shiftKey && ['i', 'I', 'j', 'J', 'c', 'C'].includes(e.key)) || (e.ctrlKey && ['u', 'U'].includes(e.key))) {
+        e.preventDefault()
+        triggerCheatWarning('SHORTCUT_DEVTOOLS')
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('blur', handleWindowBlur)
+    window.addEventListener('contextmenu', handleContextMenu)
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('blur', handleWindowBlur)
+      window.removeEventListener('contextmenu', handleContextMenu)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [exam?.statut, submitted, isQuiz, id, user])
+
   const handleAnswer = (questionId, answerId) => {
     if (submitted) return
     setAnswers((prev) => {
@@ -292,10 +365,17 @@ export default function ExamPage() {
       }}>
         <div>
           <h2 style={{ fontWeight: 700, fontSize: 18 }}>{exam.title}</h2>
-          <p className="text-muted" style={{ fontSize: 13 }}>
-            {questions.length} question{questions.length !== 1 ? 's' : ''} •
-            {' '}{Object.keys(answers).length} réponse{Object.keys(answers).length !== 1?'s':''} saisies
-          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 }}>
+            <p className="text-muted" style={{ fontSize: 13 }}>
+              {questions.length} question{questions.length !== 1 ? 's' : ''} •
+              {' '}{Object.keys(answers).length} réponse{Object.keys(answers).length !== 1?'s':''} saisies
+            </p>
+            {violationCount > 0 && (
+              <span className="badge badge-danger" style={{ background: 'rgba(255, 77, 109, 0.15)', color: 'var(--danger)', fontSize: 11, border: '1px solid rgba(255, 77, 109, 0.3)' }}>
+                ⚠️ {violationCount} infraction{violationCount > 1 ? 's' : ''}
+              </span>
+            )}
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <div className={`timer-box ${isWarning ? 'timer-warning' : ''}`}>

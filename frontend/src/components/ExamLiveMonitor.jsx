@@ -85,6 +85,28 @@ export default function ExamLiveMonitor({ exam, onClose }) {
           `${name} — ${data.answeredQuestions ?? '?'}/${data.totalQuestions ?? '?'} réponses`,
         )
         break
+      case 'STUDENT_CHEAT_ATTEMPT': {
+        const type = data.cheatType || 'UNKNOWN'
+        let desc = "infraction détectée"
+        if (type === 'TAB_SWITCH' || type === 'WINDOW_BLUR') {
+          desc = "a changé d'onglet / quitté la fenêtre"
+        } else if (type === 'RIGHT_CLICK') {
+          desc = "a tenté de faire un clic droit"
+        } else if (type === 'F12_DEVTOOLS' || type === 'SHORTCUT_DEVTOOLS') {
+          desc = "a tenté d'ouvrir l'inspecteur développeur (F12)"
+        }
+        
+        pushActivity(`⚠️ TRICHE : ${name} ${desc}`)
+        toast.error(`⚠️ ALERTE TRICHE : ${name} ${desc}`, {
+          duration: 6000,
+          style: {
+            background: 'var(--danger)',
+            color: '#fff',
+            border: '2px solid rgba(255, 77, 109, 0.4)'
+          }
+        })
+        break
+      }
       case 'STUDENT_FINISHED_EXAM':
         pushActivity(`${name} a terminé — ${data.score ?? 0}/${data.maxScore ?? '?'} pts`)
         toast.success(`${name} a terminé`)

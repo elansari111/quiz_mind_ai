@@ -71,6 +71,25 @@ public class ExamWebSocketController {
     }
 
     /**
+     * Un étudiant commet une infraction (triche : changement d'onglet, etc.).
+     * Client envoie vers : /app/exam/{id}/cheat
+     * Broadcast vers   : /topic/exam/{id}
+     */
+    @MessageMapping("/exam/{id}/cheat")
+    @SendTo("/topic/exam/{id}")
+    public Map<String, Object> studentCheat(
+            @DestinationVariable Long id,
+            Map<String, Object> payload) {
+        return Map.of(
+            "event", "STUDENT_CHEAT_ATTEMPT",
+            "examId", id,
+            "studentName", payload.getOrDefault("studentName", "Anonyme"),
+            "cheatType", payload.getOrDefault("cheatType", "UNKNOWN"),
+            "timestamp", LocalDateTime.now().toString()
+        );
+    }
+
+    /**
      * Démarre le timer d'un examen (appelé par ExamService via startExam).
      */
     public void startTimer(Long examId, int durationSeconds) {
