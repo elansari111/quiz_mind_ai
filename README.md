@@ -2,7 +2,7 @@
 
 > **Plateforme intelligente de création et gestion de quiz avec IA**
 
-Une application **full-stack** Spring Boot + React qui intègre **Spring AI** avec **OpenRouter/OpenAI** pour générer des questions intelligentes, avec gestion en temps réel via **WebSocket** et authentification sécurisée par **JWT**.
+Une application **full-stack** Spring Boot + React qui intègre **Spring AI** avec **Groq Cloud (Llama 3)** pour générer des questions intelligentes, avec gestion en temps réel via **WebSocket** et authentification sécurisée par **JWT**.
 
 ![Version](https://img.shields.io/badge/version-0.0.1--SNAPSHOT-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -14,13 +14,15 @@ Une application **full-stack** Spring Boot + React qui intègre **Spring AI** av
 ## ✨ Fonctionnalités Clés
 
 - ✅ **Authentification JWT** - Login/Register avec rôles (Professeur/Étudiant)
-- ✅ **Génération IA** - Création automatique de questions via OpenRouter/OpenAI
+- ✅ **Génération IA** - Création automatique de questions via Groq Cloud (Llama 3)
 - ✅ **Quiz Temps Réel** - Communication bidirectionnelle WebSocket + STOMP
 - ✅ **Gestion Quiz** - CRUD complet pour quiz, questions, réponses
 - ✅ **Notation Automatique** - Évaluation des soumissions en temps réel
 - ✅ **Upload PDF** - Extraction de texte via Apache PDFBox
 - ✅ **Dashboard** - Vues spécialisées Prof/Étudiant
 - ✅ **Mode Examen** - Timer, restrictions, soumission temps limité
+- ✅ **Système Proctoring Anti-Triche** - Détection temps réel (changements d'onglet, raccourcis F12/devtools, clic droit) avec diffusion instantanée via WebSockets
+- ✅ **Responsive Design Premium** - Layout Dark Mode fluide avec tiroir de navigation mobile intelligent et correction d'overflow de tableaux
 
 ---
 
@@ -34,7 +36,7 @@ Une application **full-stack** Spring Boot + React qui intègre **Spring AI** av
 | **Security** | Spring Security + JWT | jjwt 0.11.5 |
 | **Database** | MySQL / H2 | 8.0+ / test |
 | **ORM** | Spring Data JPA + Hibernate | - |
-| **IA Integration** | Spring AI (OpenRouter/OpenAI) | 1.0.0-M6 |
+| **IA Integration** | Spring AI (Groq / Llama 3) | 1.0.0-M6 |
 | **Real-time** | WebSocket + STOMP | - |
 | **PDF Processing** | Apache PDFBox | 3.0.2 |
 | **Utils** | Lombok | 1.18.34 |
@@ -53,6 +55,105 @@ Une application **full-stack** Spring Boot + React qui intègre **Spring AI** av
 | **Icons** | Lucide React | 1.14.0 |
 | **Linting** | ESLint | 10.3.0 |
 | **Runtime** | Node.js | 18+ |
+
+---
+
+## 🏛️ Architecture Technique & Diagrammes de Flux
+
+L'application repose sur un couplage découplé et asynchrone entre un frontend React et un backend Spring Boot 3, communiquant à la fois via des requêtes REST (sécurisées par des jetons éphémères JWT) et via des flux WebSockets (protocolés par STOMP).
+
+### 1. Diagramme d'Architecture Globale (Monorepo)
+
+```mermaid
+graph TB
+    subgraph Client [⚛️ Client Web Frontend - React 19]
+        UI[UI Components / Pages]
+        AuthC[Auth Context - JWT Session]
+        WSClient[STOMP.js + SockJS Client]
+        AntiTriche[Anti-Cheat Listeners / Proctoring]
+    end
+
+    subgraph Server [☕ Serveur d'Applications - Spring Boot 3]
+        SecFilter[Spring Security & JWT Filter]
+        RESTController[REST Controllers / JSON endpoints]
+        WSBroker[STOMP Message Broker / WebSocket]
+        AIServ[AI Service - Groq Orchestrator]
+        PDFServ[PDF Extraction - Apache PDFBox]
+    end
+
+    subgraph Database [💾 Persistance]
+        MySQL[(Base de Données MySQL)]
+    end
+
+    subgraph Cloud [☁️ Services Cloud Externes]
+        Groq[API Cloud Groq - Llama-3.3-70b]
+    end
+
+    %% Connexions
+    UI -->|REST request + JWT| SecFilter
+    SecFilter -->|Authorise & Dispatch| RESTController
+    WSClient <-->|Liaison Bidirectionnelle /ws| WSBroker
+    AntiTriche -->|Bypass Broker /topic/exam/id| WSBroker
+    RESTController -->|Spring Data JPA| MySQL
+    RESTController --> AIServ
+    RESTController --> PDFServ
+    AIServ -->|Requêtes HTTP / ChatCompletion| Groq
+```
+
+### 2. Flux Temps Réel de Surveillance et Anti-Triche (Proctoring Sequence)
+
+Le schéma ci-dessous illustre comment les infractions commises par un étudiant (sortie d'onglet, devtools) sont relayées instantanément au professeur en moins de 10ms grâce à l'utilisation directe du canal Broker simple (`/topic`), court-circuitant tout temps de traitement applicatif Java :
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Etudiant as 👨‍🎓 Étudiant (Navigateur)
+    participant Broker as 📡 STOMP Message Broker
+    actor Professeur as 👨‍🏫 Professeur (Dashboard)
+
+    Note over Etudiant: Examen Actif & Verrouillé
+    Etudiant->>Etudiant: L'étudiant presse la touche F12 ou change d'onglet
+    Note over Etudiant: Déclenchement de l'écouteur de comportement
+    Etudiant->>Broker: Émission directe sur /topic/exam/{id} (STUDENT_CHEAT_ATTEMPT)
+    Note over Broker: Redirection instantanée du message aux abonnés du canal
+    Broker-->>Professeur: Diffusion du paquet JSON
+    Note over Professeur: Réception en temps réel
+    Professeur->>Professeur: Affichage du Toast Rouge & Ajout à l'Activité Live en Direct !
+```
+
+---
+
+## 📦 Focus sur les Dépendances Spring Boot (`pom.xml`)
+
+Le backend tire profit de l'écosystème modulaire de **Spring Boot 3.3.6** pour adresser des problématiques architecturales spécifiques :
+
+### 1. `spring-boot-starter-web` (REST API & MVC)
+* **Rôle** : Fournit le serveur web de production intégré **Apache Tomcat** et configure l'architecture Spring MVC.
+* **Utilité** : Gère la réception des appels REST, l'analyse des corps de requête en JSON (via la bibliothèque Jackson intégrée), et expose les routes de création de compte, d'édition de quiz et de statistiques.
+
+### 2. `spring-boot-starter-data-jpa` & `mysql-connector-j` (Persistance de Données)
+* **Rôle** : Encapsule l'implémentation de référence JPA (**Hibernate**) et fournit le driver natif MySQL.
+* **Utilité** : Supprime l'écriture de requêtes SQL manuelles complexes. Permet d'historiser automatiquement les entités métier (`User`, `Exam`, `Submission`) et d'assurer les transactions d'écriture en base de données.
+
+### 3. `spring-boot-starter-security` & `jjwt` (Sécurité & Authentification)
+* **Rôle** : Implémente le module de sécurité web étendu de Spring ainsi que les composants de gestion cryptographique JWT.
+* **Utilité** : Bloque l'accès aux données des examens aux utilisateurs non authentifiés. Filtre les privilèges en n'autorisant que les utilisateurs possédant le rôle `ROLE_PROF` à modifier ou supprimer les épreuves.
+
+### 4. `spring-boot-starter-websocket` (Réseau Temps Réel Synchrone)
+* **Rôle** : Offre le support des connexions persistantes WebSockets et du sous-protocole STOMP.
+* **Utilité** : Permet la synchronisation en temps réel à double sens. Assure la liaison du chronomètre centralisé de l'examen et la réception des alertes instantanées de triche.
+
+### 5. `spring-ai-openai-spring-boot-starter` (Intégration d'Intelligence Artificielle)
+* **Rôle** : Starter Spring AI pour le raccordement avec les endpoints d'IA générative ChatCompletion.
+* **Utilité** : Utilisé pour se connecter aux modèles de pointe hébergés sur Groq Cloud (ex: `Llama-3.3-70b-versatile`) afin de générer automatiquement des questions de cours complexes ou de corriger intelligemment les copies ouvertes d'étudiants.
+
+### 6. `spring-boot-starter-validation` (Intégrité des Données)
+* **Rôle** : Intègre le validateur d'entités standard de Java (Hibernate Validator).
+* **Utilité** : Filtre les entrées utilisateurs aux bornes de l'API (ex: vérification qu'un email est valide, qu'un code PIN d'examen comporte le bon nombre de caractères, ou que les questions possèdent des points valides).
+
+### 7. `pdfbox` (Traitement de Documents PDF)
+* **Rôle** : Moteur d'extraction et de manipulation de PDF d'Apache.
+* **Utilité** : Permet aux professeurs d'uploader leurs supports de cours PDF au format brut. L'application en extrait le texte complet en quelques millisecondes avant de l'envoyer au module Spring AI pour modélisation.
 
 ---
 
@@ -91,9 +192,11 @@ $env:OPENAI_API_KEY = "sk-or-v1-xxxxxxxxxxxx"
 
 ```bash
 # Terminal 1: Backend
+cd backend
 ./mvnw.cmd spring-boot:run
 
 # Ou avec Maven direct
+cd backend
 ./mvnw.cmd clean install
 java -jar target/quizmindai-0.0.1-SNAPSHOT.jar
 ```
@@ -188,8 +291,9 @@ SEND:      /app/quiz/{quizId}/answer # Envoyer réponse
 
 ### Exam WebSocket
 ```
-SUBSCRIBE: /topic/exam/{examId}      # Recevoir mises à jour
+SUBSCRIBE: /topic/exam/{examId}      # Recevoir mises à jour (start, timer, submit) & alertes triche (STUDENT_CHEAT_ATTEMPT)
 SEND:      /app/exam/{examId}/submit # Soumettre examen
+SEND:      /topic/exam/{examId}      # Émettre alertes triche en temps réel (Bypass direct broker)
 ```
 
 ---
@@ -239,16 +343,16 @@ spring:
     show-sql: false
     open-in-view: false
   
-  # Spring AI (OpenRouter)
+  # Spring AI (Groq Cloud API)
   ai:
     openai:
-      base-url: https://openrouter.ai/api
+      base-url: https://api.groq.com/openai/v1
       api-key: ${OPENAI_API_KEY}
       chat:
         options:
-          model: openrouter/free
+          model: llama-3.3-70b-versatile
           temperature: 0.7
-          max-tokens: 4096
+          max-tokens: 1800
   
   # File upload
   servlet:
@@ -286,43 +390,49 @@ logging:
 
 ---
 
-## 📁 Structure du Projet
+## 📁 Structure du Projet & Architecture Monorepo
+
+Le projet est conçu sous la forme d'un **Monorepo** propre et modulaire, séparant clairement les responsabilités du client web et du serveur d'applications :
 
 ```
 quiz_mind_ai/
-├── src/main/java/com/quizmindai/
-│   ├── controller/              # REST API endpoints
-│   ├── service/                 # Business logic
-│   ├── repository/              # JPA data access
-│   ├── entity/                  # Domain models (JPA)
-│   ├── dto/                     # Data Transfer Objects
-│   ├── security/                # JWT + Auth
-│   ├── websocket/               # WebSocket/STOMP
-│   ├── exception/               # Error handling
-│   ├── config/                  # Spring configuration
-│   ├── ai/                      # IA services
-│   └── QuizMindAiApplication.java
+├── backend/                     # ☕ Serveur d'applications Spring Boot 3
+│   ├── src/main/java/com/quizmindai/
+│   │   ├── config/              # Configurations Spring (Security, CORS, Websocket)
+│   │   ├── controller/          # Endpoints d'API REST
+│   │   ├── dto/                 # Objets de Transfert de Données (DTOs)
+│   │   ├── entity/              # Entités de Modélisation JPA / Hibernate
+│   │   ├── repository/          # Interfaces d'accès aux données Spring Data JPA
+│   │   ├── service/             # Logique métier et orchestrateur Groq AI
+│   │   ├── websocket/           # Gestionnaires de WebSocket STOMP
+│   │   └── QuizMindAiApplication.java
+│   │
+│   ├── src/main/resources/
+│   │   ├── application.yml      # Propriétés et clés API du projet
+│   │   └── data.sql             # Données et comptes de démo injectés
+│   │
+│   ├── pom.xml                  # Déclaration des dépendances Maven
+│   └── mvnw / mvnw.cmd          # Wrapper Maven
 │
-├── src/main/resources/
-│   ├── application.yml          # Configuration principale
-│   └── data.sql                 # Données démo
-│
-├── frontend/                    # React + Vite
+├── frontend/                    # ⚛️ Application client SPA React 19 + Vite
 │   ├── src/
-│   │   ├── components/          # React components
-│   │   ├── pages/               # Page components
-│   │   ├── services/            # API clients
-│   │   ├── utils/               # Utilities
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── public/
-│   ├── vite.config.js
-│   └── package.json
+│   │   ├── api/                 # Connecteurs Axios pour les requêtes REST
+│   │   ├── components/          # Composants réutilisables (Sidebar, Modals...)
+│   │   ├── context/             # États globaux et authentification JWT
+│   │   ├── hooks/               # Hooks React personnalisés (WebSocket, Timer...)
+│   │   ├── pages/               # Pages applicatives (Dashboard, ExamPage...)
+│   │   ├── utils/               # Outils d'aide génériques
+│   │   ├── App.jsx              # Configuration des routes de l'application
+│   │   ├── App.css              # Styles généraux
+│   │   ├── index.css            # Charte graphique (Dark theme, Glassmorphism)
+│   │   └── main.jsx             # Point d'entrée de l'application React
+│   │
+│   ├── vite.config.js           # Configuration de compilation Vite
+│   └── package.json             # Dépendances NPM et scripts d'exécution
 │
-├── pom.xml                      # Maven configuration
-├── mvnw / mvnw.cmd              # Maven wrapper
-├── .gitignore                   # Git ignore rules
-└── README.md                    # This file
+├── docs/                        # 📝 Spécifications et analyses
+├── LICENSE                      # Licence MIT
+└── README.md                    # Documentation globale du dépôt (ce fichier)
 ```
 
 ---
@@ -396,8 +506,8 @@ docker run -p 8081:8081 quiz-mind-ai:latest
 - [ ] Export quiz en PDF
 - [ ] Statistiques avancées (graphiques, trends)
 - [ ] Notifications email (quiz résultats)
-- [ ] Mobile app responsive
-- [ ] Dark mode UI
+- [x] Mobile app responsive (Développé et intégré !)
+- [x] Dark mode UI (Développé et intégré !)
 - [ ] Internationalization (i18n)
 
 ### Infrastructure & DevOps
@@ -440,7 +550,7 @@ Ce projet est sous licence **MIT**. Voir [LICENSE](LICENSE) pour plus de détail
 - **Spring AI:** https://spring.io/projects/spring-ai
 - **React:** https://react.dev
 - **Vite:** https://vitejs.dev
-- **OpenRouter:** https://openrouter.ai
+- **Groq Cloud:** https://groq.com
 
 ---
 

@@ -74,16 +74,7 @@ export default function Login() {
           <Link to="/register" style={{ color: 'var(--primary)' }}>S'inscrire</Link>
         </p>
 
-        {/* Comptes de démo */}
-        <div style={{ marginTop: 24, padding: 16, background: 'var(--bg)', borderRadius: 8, fontSize: 13 }}>
-          <p style={{ color: 'var(--text-muted)', marginBottom: 8, fontWeight: 600 }}>Comptes de démo :</p>
-          <p style={{ marginBottom: 6, fontWeight: 600, fontSize: 12 }}>Suivi live + classement (recommandé)</p>
-          <p>👨‍🏫 Prof : <code>prof@quizmind.com</code> / <code>password</code> → onglet « Suivi live »</p>
-          <p>👨‍🎓 Étudiant : <code>etudiant1@quizmind.com</code> / <code>password</code> → /student-dashboard</p>
-          <p style={{ marginTop: 10, marginBottom: 6, fontWeight: 600, fontSize: 12 }}>Quiz / examens classiques</p>
-          <p>👨‍🏫 Prof : <code>prof@quizmindai.com</code> / <code>prof123</code></p>
-          <p>👨‍🎓 Étudiant : <code>etudiant@quizmindai.com</code> / <code>etudiant123</code></p>
-        </div>
+
       </div>
     </div>
   )
